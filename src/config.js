@@ -52,3 +52,17 @@ export const CAMERA = Object.freeze({ WIDTH: 640, HEIGHT: 480 });
 
 /** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
 export const MAX_FRAME_DT = 0.05;
+
+/** Card Mode: the shareable 4:5 Christmas card. */
+export const CARD = Object.freeze({
+  WIDTH: 1080,         // exported image width (px)
+  HEIGHT: 1350,        // exported image height (px)
+  ASPECT: 0.8,         // WIDTH / HEIGHT
+  FLY_S: 0.6,          // seconds items fly into the card frame
+  CELEBRATE_S: 1.5,    // celebration length after the photo
+  COUNTDOWN_FROM: 3,   // countdown start number
+  STEP_S: 1,           // seconds per countdown number
+  // Card-space rectangle (0..1) where the face should sit
+  FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
+  CAPTION: 'Made my Christmas card with my hands 🎄✨ #MagicHands #MerryChristmas',
+});
