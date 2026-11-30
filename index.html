@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magic Hands Christmas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Full-screen 3D scene -->
+  <canvas id="scene"></canvas>
+
+  <!-- Camera view, top-left -->
+  <div id="cam-wrap">
+    <div id="cam">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="cam-placeholder">📷 camera off</div>
+    </div>
+    <div id="gesture-label">Show me a hand ✋</div>
+  </div>
+
+  <!-- Gesture cheat sheet -->
+  <aside id="legend">
+    <h3>🎅 Magic moves</h3>
+    <ul>
+      <li><span>✋</span> Open palm <b>🎄 Tree</b></li>
+      <li><span>✊</span> Fist <b>⛄ Snowman</b></li>
+      <li><span>✌️</span> Victory <b>🎁 Gift</b></li>
+      <li><span>👍</span> Thumb up <b>🍬 Candy cane</b></li>
+      <li><span>☝️</span> Point up <b>⭐ Star</b></li>
+      <li><span>🤟</span> Love you <b>🎅 Santa hat</b></li>
+      <li><span>👎</span> Thumb down <b>🫠 Melt all</b></li>
+      <li><span>🙌</span> Two palms <b>❄️ Blizzard</b></li>
+      <li><span>🫶</span> Hand heart <b>💖 Love</b></li>
+    </ul>
+    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute</p>
+  </aside>
+
+  <div id="toast"></div>
+
+  <!-- Start screen -->
+  <div id="start">
+    <div class="card">
+      <h1>🎄 Magic Hands 🎄</h1>
+      <p>Wave at your camera to fill the screen with Christmas.</p>
+      <button id="start-btn">✨ Start the magic</button>
+      <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
+      <p id="status"></p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+/**
+ * Shared data shapes passed between layers. Types only; nothing runs here.
+ *
+ * Normalized camera-image coordinates: 0..1, origin top-left, NOT mirrored.
+ * Stage.toWorld() turns them into mirrored world positions.
+ * @typedef {{ x: number, y: number }} NormPoint
+ *
+ * @typedef {{ x: number, y: number, z: number }} Landmark
+ *
+ * One tracked hand in one video frame.
+ * @typedef {object} Hand
+ * @property {string} key          Stable id across frames (handedness label).
+ * @property {string} gesture      MediaPipe category, e.g. 'Open_Palm', or 'None'.
+ * @property {number} score        Confidence 0..1.
+ * @property {Landmark[]} landmarks The 21 MediaPipe hand landmarks.
+ *
+ * Everything the gesture layer needs from one video frame.
+ * @typedef {{ hands: Hand[], aspect: number }} HandFrame
+ *
+ * Something the app should do. Produced by input (gestures, keyboard) and
+ * carried out by the action handler. Inputs never touch the scene directly.
+ * @typedef {{ type: 'spawn', item: string, at: NormPoint }
+ *   | { type: 'hearts', at: NormPoint }
+ *   | { type: 'melt' }
+ *   | { type: 'blizzard' }
+ *   | { type: 'toggleMute' }} Action
+ */
+export {};

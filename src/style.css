@@ -1,0 +1,183 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Fredoka', system-ui, sans-serif;
+  color: #fff;
+  background: radial-gradient(ellipse at 50% 120%, #2b3f73 0%, #131a3a 45%, #05061a 100%);
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+/* ---------- Camera panel (top-left) ---------- */
+#cam-wrap {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  width: clamp(180px, 24vw, 320px);
+}
+
+#cam {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 6px solid transparent;
+  background:
+    linear-gradient(#0b1026, #0b1026) padding-box,
+    repeating-linear-gradient(45deg, #e63946 0 10px, #fff 10px 20px) border-box;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 28px rgba(255, 90, 90, 0.35);
+}
+
+#video, #overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror, like a selfie */
+}
+
+#cam-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  opacity: 0.6;
+}
+#cam.live #cam-placeholder { display: none; }
+
+#gesture-label {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 15, 40, 0.6);
+  backdrop-filter: blur(6px);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Legend ---------- */
+#legend {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(10, 15, 40, 0.55);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+}
+#legend h3 { margin: 0 0 6px; font-size: 16px; }
+#legend ul { list-style: none; margin: 0; padding: 0; }
+#legend li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+#legend li span { width: 22px; text-align: center; }
+#legend li b { margin-left: auto; padding-left: 14px; font-weight: 600; color: #ffd23f; }
+#legend .hint { margin: 8px 0 0; font-size: 12px; opacity: 0.6; }
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed;
+  top: 14%;
+  left: 50%;
+  z-index: 15;
+  transform: translateX(-50%);
+  font-size: clamp(28px, 5vw, 64px);
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 4px 0 #b3001b, 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 0;
+}
+#toast.show { animation: pop 1.9s ease-out forwards; }
+
+@keyframes pop {
+  0%   { opacity: 0; transform: translate(-50%, 24px) scale(0.6) rotate(-6deg); }
+  15%  { opacity: 1; transform: translate(-50%, 0) scale(1.12) rotate(3deg); }
+  25%  { transform: translate(-50%, 0) scale(1) rotate(0); }
+  80%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -24px) scale(1); }
+}
+
+/* ---------- Start overlay ---------- */
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 6, 26, 0.55);
+  backdrop-filter: blur(4px);
+  padding: 16px;
+}
+#start.hidden { display: none; }
+
+.card {
+  max-width: 440px;
+  text-align: center;
+  padding: 28px 28px 20px;
+  border-radius: 24px;
+  background: rgba(16, 22, 56, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.card h1 { margin: 0 0 8px; font-size: 34px; }
+.card p { margin: 0 0 18px; opacity: 0.85; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+}
+#start-btn {
+  display: block;
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #ff4d5a, #c1121f);
+  box-shadow: 0 6px 0 #7a0a13, 0 10px 24px rgba(230, 57, 70, 0.45);
+  transition: transform 0.1s;
+}
+#start-btn:hover { animation: wiggle 0.4s ease-in-out; }
+#start-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a0a13; }
+#start-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
+.ghost {
+  margin-top: 12px;
+  background: none;
+  color: #9fb4ff;
+  text-decoration: underline;
+  font-size: 14px;
+}
+
+#status { margin: 14px 0 0 !important; font-size: 14px; min-height: 1.2em; color: #ffd23f; }
+
+@keyframes wiggle {
+  25% { transform: rotate(-2deg); }
+  75% { transform: rotate(2deg); }
+}
+
+@media (max-width: 640px) {
+  #legend { display: none; }
+}

@@ -1,0 +1,54 @@
+/**
+ * Every tuning knob in one place. Modules read these as defaults and accept
+ * overrides through their constructors, so tests can pass their own values.
+ */
+
+/** Single-hand gesture timing. */
+export const GESTURE = Object.freeze({
+  HOLD_MS: 350,               // a gesture must be held this long before it fires
+  REPEAT_MS: 1400,            // keep holding = keep firing at this pace
+  MIN_SCORE: 0.6,             // below this confidence a gesture counts as "None"
+  BLIZZARD_COOLDOWN_MS: 6000, // two open palms can't re-trigger faster than this
+});
+
+/** Two-hand heart 🫶. Distances are in "hand sizes" (wrist → middle knuckle). */
+export const HEART = Object.freeze({
+  TOUCH: 1.1,       // how close the top fingertips / thumbs must be
+  ABOVE: 0.05,      // how far the fingertips must sit above the thumbs
+  APART: 0.45,      // how far apart the wrists must be
+  HOLD_MS: 200,     // hold time before it fires
+  GRACE_MS: 400,    // tracking may flicker this long without breaking the heart
+  REPEAT_MS: 2200,  // keep holding = more hearts at this pace
+});
+
+/** Spawned 3D items. */
+export const ITEMS = Object.freeze({
+  SCALE: 1.7,       // global size multiplier
+  MAX: 30,          // oldest item melts when this many are alive
+  LIFETIME_S: 30,   // items melt away by themselves after this long
+  GRAVITY: 18,
+  POP_S: 0.7,       // pop-in animation length
+  MELT_RATE: 0.7,   // melt progress per second (1 = gone)
+});
+
+/** Falling snow and blizzards. */
+export const WEATHER = Object.freeze({
+  SNOWFLAKES: 1800,
+  BLIZZARD_MS: 4500,
+  BLIZZARD_BOOST: 6, // snow speed multiplier during a blizzard
+});
+
+/** MediaPipe gesture recognizer. */
+export const MEDIAPIPE = Object.freeze({
+  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js
+  WASM_URL: `${import.meta.env.BASE_URL}mediapipe/wasm`,
+  MODEL_URL:
+    'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
+  NUM_HANDS: 2,
+  MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
+});
+
+export const CAMERA = Object.freeze({ WIDTH: 640, HEIGHT: 480 });
+
+/** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
+export const MAX_FRAME_DT = 0.05;

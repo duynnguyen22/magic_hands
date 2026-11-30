@@ -1,0 +1,191 @@
+# AGENTS.md — Magic Hands 🎄
+
+Guide for anyone (human or AI agent) changing this codebase. Read it before
+editing. The rules here are requirements, not suggestions.
+
+## What this is
+
+A browser toy: the webcam watches your hands (MediaPipe Gesture Recognizer),
+and gestures spawn Christmas items in a full-screen three.js scene.
+Plain JavaScript (ES modules) + Vite. No framework.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm install` | Install dependencies |
+| `npm run dev` | Dev server at http://localhost:5173 (camera needs localhost or https) |
+| `npm test` | Unit tests (Vitest), run once |
+| `npm run test:watch` | Unit tests in watch mode |
+| `npm run build` | Production build to `dist/` |
+| `npm run check` | Tests + build. **Must pass before any change is done.** |
+
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`.
+
+## Architecture
+
+```
+src/
+  main.js              Composition root: creates every module and wires them. Nothing else does.
+  config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
+  types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
+  style.css
+  app/
+    createActionHandler.js  Carries out Actions (spawn, melt, hearts…) + sound/toast/sparkles.
+    messages.js             User-facing text not tied to one item.
+  gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
+    HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
+    GestureInterpreter.js Pure state machine: hold/repeat timing, blizzard, heart.
+    heartDetector.js     Pure geometry for the two-hand heart.
+    gestureMap.js        Gesture name → Action. Data only.
+    landmarks.js         Named landmark indices.
+  input/               Other inputs: camera.js (getUserMedia), keyboard.js (keys → Actions).
+  items/               Spawnable 3D items.
+    catalog.js           Registry: item key → builder, size, motion, notes. Data only.
+    builders/*.js        One file per item. Each returns a fresh THREE.Group.
+    motions.js           Movement strategies (fall, pogo, float).
+    ItemManager.js       Lifecycle: spawn, step, melt, dispose.
+    parts.js             Shared builder helpers (material, mesh, surfaceZ).
+  effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
+  scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
+  ui/                  DOM widgets: Toast, StartScreen, HandOverlay.
+  audio/Sfx.js         WebAudio synth + named sound recipes.
+  utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
+```
+
+### Data flow (one frame)
+
+```
+video → HandTracker.detect() → HandFrame
+      → GestureInterpreter.update(frame, now) → { actions, cursors, label }
+      → dispatch(action)  (createActionHandler)
+      → ItemManager / HeartShower / Snowfall + Toast + Sfx + ParticleBursts
+keyboard → keyToAction() → dispatch(action)     ← same path, same Actions
+```
+
+Then every frame: `snow.update → items.update → bursts.update → hearts.update → cursors.update → stage.render`.
+
+### Coordinate systems
+
+- **NormPoint**: camera image space, `0..1`, origin top-left, **not mirrored**.
+  Inputs and the gesture layer only ever use this.
+- **World**: three.js units. Convert with `stage.toWorld(normPoint)`, which also
+  mirrors x (selfie view). Never convert anywhere else.
+
+## SOLID, applied here
+
+**S: Single responsibility.** One module, one reason to change.
+- `GestureInterpreter` decides *what* the user meant; it never spawns, plays
+  sound or touches the DOM. `createActionHandler` decides *how* to react.
+- `ItemManager` handles lifecycle only. What an item looks like lives in its
+  builder; how it moves lives in `motions.js`; sound/toasts live in the action handler.
+- If a change needs "and" to describe a module's job, split it.
+
+**O: Open/closed.** Extend by adding data or a new file, not by editing switch statements.
+- New item → new builder + one row in `catalog.js`.
+- New single-hand gesture → one row in `gestureMap.js`.
+- New movement → one entry in `MOTIONS`.
+- New sound → one entry in `RECIPES` (`Sfx.js`).
+- New action → one handler in `createActionHandler.js` + its type in `types.js`.
+
+**L: Liskov substitution.** Anything registered in a table must honour the contract:
+- Builders return a **new** `THREE.Group`, origin at the item's **base**
+  (y = 0 is the ground contact point), optional `userData.tick(t, dt)`, no side effects.
+- Motions implement `{ minLift(scale), step(obj, state, dt, t, world), init?(state) }`
+  and only touch `obj.position` and `state`.
+- Every Action producer emits the shapes in `types.js`. Positions are always NormPoints.
+
+**I: Interface segregation.** Depend on the smallest thing you need.
+- Pass `stage.scene` when a module only adds objects; pass `stage` only when it
+  needs `viewSize`/`groundY`/`toWorld`.
+- Pure functions take plain data (`isHandHeart(a, b, aspect, opts)`), not whole objects.
+
+**D: Dependency inversion.**
+- Modules receive collaborators through constructor/function parameters with
+  sensible defaults (`new GestureInterpreter({ timing, detectHeart })`).
+  They never reach for globals or `document.getElementById`.
+- Only `main.js` creates concrete instances and touches DOM ids.
+- Third-party specifics stay behind one adapter: MediaPipe → `HandTracker`
+  (+ `HandOverlay` for drawing). Swapping the tracker must not touch `gestures/GestureInterpreter.js`.
+
+## Coding rules
+
+### Structure
+1. **Files ≤ 200 lines, functions ≤ 40 lines.** Over that, extract a helper or a module.
+2. **One exported class or one cohesive group of functions per file.** File name = main export
+   (`PascalCase.js` for classes, `camelCase.js` otherwise).
+3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio) → (scene | utils | config)`.
+   - `gestures/` and `input/` must not import three.js or `items/`/`effects/`.
+   - Lower layers never import `main.js` or `app/`.
+   - No circular imports.
+4. **No new globals and no module-level mutable state**, except the lazy texture cache in `scene/textures.js`.
+
+### Values and naming
+5. **No magic numbers in logic.** Tuning values go in `config.js`; module-local constants go
+   in `UPPER_SNAKE_CASE` at the top of the file with a comment on what they mean.
+   Pure visual geometry inside a builder (radii, offsets) may stay inline.
+6. **Freeze shared tables**: `Object.freeze` for config, catalogs and maps.
+7. **Names say what, units say how much**: `HOLD_MS`, `LIFETIME_S`, `dt` (s), `now` (ms), `t` (s).
+   Booleans read as questions (`isBlizzardPalm`, `melting`).
+8. **Private by default**: use `#private` fields/methods; expose only what callers use.
+
+### Behaviour
+9. **Pure where possible.** Decision logic (gestures, keyboard mapping, geometry checks)
+   takes time and data as arguments and returns results. No `Date.now()`/`performance.now()`
+   inside pure modules; the caller passes `now`.
+10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
+    Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
+11. **Dispose what you create.** When removing a mesh, dispose its geometry and material.
+    Never dispose shared resources (textures from `scene/textures.js`, `HeartShower`'s shared geometry).
+12. **No allocation-heavy work in hot loops** (snow, bursts): reuse typed arrays; avoid creating
+    objects per particle per frame.
+13. **Fail loudly at boundaries, quietly inside.** Throw on programmer errors (unknown item key).
+    Catch only at user-facing edges (camera start, model load) and show a readable message.
+    Never swallow an error without a comment explaining why.
+14. **User-facing text** lives in `app/messages.js` or the item's `notes` in the catalog. Not inline in logic.
+
+### Documentation
+15. **JSDoc every export**: one line on what it does, `@param`/`@returns` with types when not obvious.
+    Reuse typedefs from `types.js` via `import('../types.js').X`.
+16. **Comments explain why, not what.** Delete comments that restate the code.
+
+### Dependencies
+17. **Pin runtime dependencies exactly** (`three`, `@mediapipe/tasks-vision`). Upgrading is a
+    separate change, tested in the browser with a real camera.
+18. **No new dependency without a reason** written in the PR/commit. Prefer a 20-line helper over a package.
+19. Load code from npm through Vite. No CDN `<script>` tags. MediaPipe WASM is served by the
+    plugin in `vite.config.js`.
+
+## Testing rules
+
+20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`, `keyboard`.
+21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
+    Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
+22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
+23. three.js/DOM/WebAudio modules aren't unit tested. Verify them in the browser
+    (keyboard mode is enough for items and effects; gestures need a real camera).
+
+## Recipes
+
+**Add an item (e.g. 🦌 reindeer)**
+1. `src/items/builders/reindeer.js` exporting `buildReindeer()`: a new Group, base at y = 0.
+2. Add `reindeer: { build, emoji, color, size, motion, notes }` to `items/catalog.js`.
+3. Make it reachable: a row in `gestures/gestureMap.js` and/or a key in `input/keyboard.js` (+ its test).
+4. Update the legend in `index.html`.
+
+**Add a gesture**: MediaPipe's built-in names are `Open_Palm`, `Closed_Fist`, `Victory`, `Thumb_Up`,
+`Thumb_Down`, `Pointing_Up`, `ILoveYou`. For those, add a row in `gestureMap.js`. For a custom pose,
+write a pure detector like `heartDetector.js` with tests, and call it from `GestureInterpreter`.
+
+**Add an effect**: a class in `effects/` with `update(dt, t)`, constructed in `main.js`, triggered
+from a handler in `createActionHandler.js`.
+
+**Tune feel**: change `config.js` only.
+
+## Definition of done
+
+- [ ] `npm run check` passes (tests + build), no new console errors.
+- [ ] New logic has tests; new contracts are documented in `types.js` or JSDoc.
+- [ ] Checked in the browser (`npm run dev`), keyboard mode at minimum.
+- [ ] No rule above broken, or the exception is explained in a comment.
+- [ ] Legend in `index.html` and this file updated if gestures, keys or structure changed.

@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { material, mesh, surfaceZ } from '../parts.js';
+
+const HEAD_R = 0.38;
+
+/** ⛄ Snowman with googly eyes, a top hat, a scarf and a waving stick arm. */
+export function buildSnowman() {
+  const group = new THREE.Group();
+  const snow = material(0xffffff, { roughness: 0.9, flatShading: false });
+  const black = material(0x111111, { flatShading: false, roughness: 0.3 });
+
+  group.add(mesh(new THREE.SphereGeometry(0.72, 24, 16), snow, 0, 0.66, 0));
+  group.add(mesh(new THREE.SphereGeometry(0.52, 24, 16), snow, 0, 1.6, 0));
+  for (const y of [1.45, 1.62, 1.79]) {
+    group.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), black, 0, y, surfaceZ(0.52, 0, y - 1.6)));
+  }
+
+  const head = new THREE.Group();
+  head.position.y = 2.28;
+  head.add(mesh(new THREE.SphereGeometry(HEAD_R, 24, 16), snow));
+  const pupils = addFace(head, black);
+  head.add(buildTopHat());
+  group.add(head, ...buildScarf());
+
+  const arms = addArms(group);
+
+  group.userData.tick = (t) => {
+    arms[1].rotation.z = Math.sin(t * 7) * 0.4; // enthusiastic wave
+    arms[0].rotation.z = Math.sin(t * 2) * 0.12;
+    head.rotation.z = Math.sin(t * 2.2) * 0.12;
+    pupils.forEach((p, i) => {
+      p.position.x = p.userData.base.x + Math.sin(t * 9 + i * 2) * 0.035;
+      p.position.y = p.userData.base.y + Math.cos(t * 11 + i) * 0.035;
+    });
+  };
+  return group;
+}
+
+/** Googly eyes, carrot nose and coal smile. Returns the pupils so they can jiggle. */
+function addFace(head, black) {
+  const pupils = [];
+  for (const side of [-1, 1]) {
+    const x = side * 0.13;
+    const y = 0.08;
+    const z = surfaceZ(HEAD_R, x, y);
+    const eye = mesh(new THREE.SphereGeometry(0.1, 16, 12), material(0xffffff, { flatShading: false, roughness: 0.2 }), x, y, z);
+    eye.scale.z = 0.5;
+    const pupil = mesh(new THREE.SphereGeometry(0.05, 12, 8), black, x, y, z + 0.05);
+    pupil.userData.base = pupil.position.clone();
+    head.add(eye, pupil);
+    pupils.push(pupil);
+  }
+
+  const nose = mesh(new THREE.ConeGeometry(0.06, 0.42, 10), material(0xff7f11), 0, 0, HEAD_R + 0.17);
+  nose.rotation.x = Math.PI / 2;
+  head.add(nose);
+
+  for (let i = 0; i < 5; i++) {
+    const a = -1 + i * 0.5;
+    const x = Math.sin(a) * 0.17;
+    const y = -0.1 - 0.06 * Math.cos(a);
+    head.add(mesh(new THREE.SphereGeometry(0.028, 8, 6), black, x, y, surfaceZ(HEAD_R, x, y)));
+  }
+  return pupils;
+}
+
+function buildTopHat() {
+  const hat = new THREE.Group();
+  hat.position.set(0, 0.3, 0);
+  hat.rotation.z = -0.15;
+  const felt = material(0x1b1b1b, { flatShading: false });
+  hat.add(
+    mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 24), felt),
+    mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.48, 24), felt, 0, 0.26, 0),
+    mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.09, 24), material(0xd62828), 0, 0.07, 0),
+  );
+  return hat;
+}
+
+function buildScarf() {
+  const wool = material(0xd62828, { flatShading: false });
+  const loop = mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 24), wool, 0, 1.98, 0);
+  loop.rotation.x = Math.PI / 2;
+  const tail = mesh(new THREE.BoxGeometry(0.16, 0.45, 0.06), wool, 0.2, 1.78, 0.42);
+  tail.rotation.z = 0.2;
+  return [loop, tail];
+}
+
+/** Stick arms on pivots at the shoulders. Returns [left, right] pivots. */
+function addArms(group) {
+  const wood = material(0x5a3a1e);
+  return [-1, 1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.45, 1.75, 0);
+    const arm = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.9, 6), wood, side * 0.4, 0.15, 0);
+    arm.rotation.z = -side * 1.15;
+    const finger = mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.25, 5), wood, side * 0.78, 0.4, 0);
+    finger.rotation.z = -side * 0.3;
+    pivot.add(arm, finger);
+    group.add(pivot);
+    return pivot;
+  });
+}
