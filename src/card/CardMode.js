@@ -1,0 +1,141 @@
+import { CARD } from '../config.js';
+import { CardSession } from './CardSession.js';
+import { CARD_TEMPLATES } from './templates.js';
+
+/**
+ * @typedef {'off' | 'building' | 'celebrating' | 'countdown' | 'capturing' | 'preview'} Phase
+ * @typedef {{
+ *   onPhase?: (phase: Phase) => void,
+ *   onPlace?: (e: { spot: import('./templates.js').Spot, item: string, from: unknown }) => void,
+ *   onReject?: (e: { item: string, from: unknown }) => void,
+ *   onCountdown?: (n: number) => void,
+ *   onCapture?: () => void,
+ *   onReset?: () => void,
+ * }} CardHooks
+ */
+
+/** Phases in which hand input still drives the card. */
+const INTERACTIVE = new Set(['off', 'building']);
+
+/** Card Mode phase machine: build, celebrate, count down, capture, preview. No DOM, no three.js. */
+export class CardMode {
+  #hooks;
+  #templates;
+  #timing;
+  #hasCamera;
+  #phase = 'off';
+  #template = null;
+  #session = null;
+  #elapsedS = 0; // time spent in the current phase or countdown step
+  #count = 0; // countdown number currently shown
+  #hideMeFlag = false;
+
+  /**
+   * @param {{ hooks?: CardHooks, templates?: Record<string, import('./templates.js').CardTemplate>,
+   *   timing?: typeof CARD, hasCamera?: () => boolean }} [opts]
+   */
+  constructor({ hooks = {}, templates = CARD_TEMPLATES, timing = CARD, hasCamera = () => true } = {}) {
+    this.#hooks = hooks;
+    this.#templates = templates;
+    this.#timing = timing;
+    this.#hasCamera = hasCamera;
+  }
+
+  /** @returns {Phase} */
+  get phase() { return this.#phase; }
+  get template() { return this.#template; }
+  get session() { return this.#session; }
+  get acceptsGestures() { return INTERACTIVE.has(this.#phase); }
+  get showsCursors() { return INTERACTIVE.has(this.#phase); }
+  /** True when the user chose to hide their video, or there is no camera to show. */
+  get hideMe() { return this.#hideMeFlag || !this.#hasCamera(); }
+
+  /** Begins a fresh card from any phase. Throws on an unknown template id. */
+  start(templateId) {
+    const template = this.#templates[templateId];
+    if (!template) throw new Error(`Unknown card template: ${templateId}`);
+    this.#template = template;
+    this.#session = new CardSession(template);
+    this.#enter('building');
+  }
+
+  /**
+   * Tries to put an item on the card.
+   * @param {string} item catalog key
+   * @param {unknown} from opaque origin (e.g. which hand), passed through to hooks
+   * @returns {'placed' | 'rejected' | 'ignored'}
+   */
+  offerItem(item, from) {
+    if (this.#phase !== 'building') return 'ignored';
+    const spot = this.#session.place(item);
+    if (!spot) {
+      this.#hooks.onReject?.({ item, from });
+      return 'rejected';
+    }
+    this.#hooks.onPlace?.({ spot, item, from });
+    if (this.#session.isComplete) this.#enter('celebrating');
+    return 'placed';
+  }
+
+  /** Advances celebration and countdown timers. @param {number} dt seconds */
+  update(dt) {
+    this.#elapsedS += dt;
+    if (this.#phase === 'celebrating' && this.#elapsedS >= this.#timing.CELEBRATE_S) {
+      this.#enter('countdown');
+      this.#showCount(this.#timing.COUNTDOWN_FROM);
+    } else if (this.#phase === 'countdown' && this.#elapsedS >= this.#timing.STEP_S) {
+      if (this.#count > 1) this.#showCount(this.#count - 1);
+      else {
+        this.#enter('capturing');
+        this.#hooks.onCapture?.();
+      }
+    }
+  }
+
+  /** The renderer finished taking the picture. */
+  captured() {
+    if (this.#phase === 'capturing') this.#enter('preview');
+  }
+
+  /** Counts down again for the same finished card. */
+  retake() {
+    if (this.#phase !== 'preview') return;
+    this.#enter('countdown');
+    this.#showCount(this.#timing.COUNTDOWN_FROM);
+  }
+
+  /** Empties the card and starts building again. */
+  newCard() {
+    if (this.#phase === 'off') return;
+    this.#session.reset();
+    this.#hooks.onReset?.();
+    this.#enter('building');
+  }
+
+  /** Leaves Card Mode. */
+  exit() {
+    if (this.#phase === 'off') return;
+    this.#hooks.onReset?.();
+    this.#enter('off');
+  }
+
+  /** Flips the user's hide-me choice. @returns {boolean} the effective hideMe */
+  toggleHideMe() {
+    this.#hideMeFlag = !this.#hideMeFlag;
+    // Re-announce the phase so the view re-reads hideMe.
+    if (this.#phase !== 'off') this.#hooks.onPhase?.(this.#phase);
+    return this.hideMe;
+  }
+
+  #enter(phase) {
+    this.#phase = phase;
+    this.#elapsedS = 0;
+    this.#hooks.onPhase?.(phase);
+  }
+
+  #showCount(n) {
+    this.#count = n;
+    this.#elapsedS = 0;
+    this.#hooks.onCountdown?.(n);
+  }
+}
