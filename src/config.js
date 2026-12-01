@@ -65,7 +65,9 @@ export const CARD = Object.freeze({
   HEIGHT: 1350,        // exported image height (px)
   ASPECT: 0.8,         // WIDTH / HEIGHT
   FLY_S: 0.6,          // seconds items fly into the card frame
-  CELEBRATE_S: 1.5,    // celebration length after the photo
+  REPLACE_GRACE_S: 2,  // a kind placed less than this ago isn't scolded when offered again (held pose)
+  CELEBRATE_S: 1.5,    // confetti + title time once the card is full, before the countdown
+  TITLE_DROP_S: 0.5,   // the live title's drop-in animation (must fit inside CELEBRATE_S)
   COUNTDOWN_FROM: 3,   // countdown start number
   STEP_S: 1,           // seconds per countdown number
   // Card-space rectangle (0..1) where the face should sit

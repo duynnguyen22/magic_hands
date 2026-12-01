@@ -3,6 +3,7 @@ import { cardToScreen } from '../card/cardGeometry.js';
 import { composeCard } from '../card/composeCard.js';
 import { formatCardDate, loadName } from '../card/cardText.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
+import { keyForItem } from '../input/keyboard.js';
 
 /** Fredoka weights painted on the card (title 700, ribbon 600). */
 const CARD_FONTS = Object.freeze(['700 1em Fredoka', '600 1em Fredoka']);
@@ -25,7 +26,7 @@ const CARD_FONTS = Object.freeze(['700 1em Fredoka', '600 1em Fredoka']);
  * @param {HTMLVideoElement} deps.bgVideo  full-screen camera (its frame goes into the photo)
  * @param {{ load: (font: string) => Promise<unknown> } | undefined} deps.fonts  document.fonts
  * @param {() => Date} [deps.today]
- * @returns {{ openPicker: () => void, closePicker: () => void, requestCapture: () => void,
+ * @returns {{ openPicker: () => void, closePicker: () => boolean, requestCapture: () => void,
  *   update: () => void, afterRender: () => void, resize: () => void }}
  */
 export function createCardFlow(deps) {
@@ -42,9 +43,11 @@ export function createCardFlow(deps) {
       picker.show();
       toast.show(MESSAGES.cardPick);
     },
-    /** Closes the picker without picking (Esc). */
+    /** Closes the picker without picking (Esc). @returns {boolean} whether it was open */
     closePicker() {
+      const wasOpen = picker.isOpen;
       picker.hide();
+      return wasOpen;
     },
     /** CardMode hook target: take the photo after the next render. */
     requestCapture() {
@@ -79,14 +82,16 @@ function startCard({ card, picker, exporter, toast, bgVideo, fonts, today = () =
     .catch(() => {}); // offline or blocked font: the fallback paint stays, which is still readable
 }
 
-function showHint({ card, stage, overlay }) {
+function showHint({ card, stage, overlay, bgVideo }) {
   // card.session is stale once Card Mode is off, so check the phase first.
   const spot = card.phase === 'building' ? card.session.nextSpot : null;
   if (!spot) {
     overlay.setHint(null);
     return;
   }
-  overlay.setHint(cardToScreen(spot, stage.cardRect()), gestureForItem(spot.item) ?? '');
+  // Without a camera the player uses the keyboard, and the legend is hidden on a card: show the key too.
+  const key = bgVideo.srcObject ? '' : keyForItem(spot.item) ?? '';
+  overlay.setHint(cardToScreen(spot, stage.cardRect()), gestureForItem(spot.item) ?? '', key);
 }
 
 /** Must run in the same frame as stage.render(), before three.js clears the canvas. */

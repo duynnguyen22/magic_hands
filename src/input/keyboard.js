@@ -3,6 +3,9 @@ import { randFloat } from '../utils/math.js';
 /** Number keys → item to spawn. */
 const SPAWN_KEYS = Object.freeze({ 1: 'tree', 2: 'snowman', 3: 'gift', 4: 'candy', 5: 'star', 6: 'hat' });
 
+/** Form fields whose typing must not trigger shortcuts (e.g. the card name). */
+const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
 /** Random spot in the upper-middle of the camera image. */
 const randomSpot = () => ({ x: randFloat(0.15, 0.85), y: randFloat(0.23, 0.5) });
 
@@ -24,8 +27,16 @@ export function keyToAction(key) {
   return null;
 }
 
-/** Form fields whose typing must not trigger shortcuts (e.g. the card name). */
-const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/**
+ * The key that spawns an item, e.g. to hint keyboard players which key fills the next card spot.
+ * @param {string} item  Catalog item key.
+ * @returns {string | null} KeyboardEvent.key value, or null when no key spawns it.
+ */
+export function keyForItem(item) {
+  const entry = Object.entries(SPAWN_KEYS).find(([, kind]) => kind === item);
+  return entry ? entry[0] : null;
+}
 
 /** True when the key was typed into a text field or contenteditable element. */
 const isEditable = (el) => Boolean(el && (el.isContentEditable || EDITABLE_TAGS.has(el.tagName)));

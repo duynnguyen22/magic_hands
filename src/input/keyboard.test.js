@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bindKeyboard, keyToAction } from './keyboard.js';
+import { bindKeyboard, keyForItem, keyToAction } from './keyboard.js';
 
 describe('keyToAction', () => {
   it.each([
@@ -26,6 +26,19 @@ describe('keyToAction', () => {
   it('ignores unmapped keys', () => {
     expect(keyToAction('x')).toBeNull();
     expect(keyToAction('Enter')).toBeNull();
+  });
+});
+
+describe('keyForItem', () => {
+  it.each([
+    ['tree', '1'], ['snowman', '2'], ['gift', '3'], ['candy', '4'], ['star', '5'], ['hat', '6'],
+  ])('%s is spawned by key %s', (item, key) => {
+    expect(keyForItem(item)).toBe(key);
+    expect(keyToAction(key)).toMatchObject({ type: 'spawn', item });
+  });
+
+  it('returns null for an item no key spawns', () => {
+    expect(keyForItem('reindeer')).toBeNull();
   });
 });
 

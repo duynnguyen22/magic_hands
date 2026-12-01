@@ -8,7 +8,8 @@ const THUMB_DENSITY = 2;
 
 /**
  * Card style chooser: one button per template, each with a mini preview
- * painted by the same frame painter as the real card.
+ * painted by the same frame painter as the real card. A cancel button or a
+ * tap on the dimmed backdrop closes it without picking (touch has no Esc).
  */
 export class LayoutPicker {
   #root;
@@ -18,14 +19,24 @@ export class LayoutPicker {
   /**
    * @param {HTMLElement} root overlay element; buttons go inside its `.card` (or root itself)
    * @param {Record<string, import('../card/templates.js').CardTemplate>} templates
+   * @param {{ cancelButton?: HTMLElement }} [opts] closes the picker; placed under the choices
    */
-  constructor(root, templates) {
+  constructor(root, templates, { cancelButton } = {}) {
     this.#root = root;
     const doc = root.ownerDocument;
     const list = doc.createElement('div');
     list.className = 'layout-options';
     for (const template of Object.values(templates)) list.append(this.#buildButton(doc, template));
-    (root.querySelector('.card') ?? root).append(list);
+    (root.querySelector('.card') ?? root).append(list, ...(cancelButton ? [cancelButton] : []));
+    cancelButton?.addEventListener('click', () => this.hide());
+    root.addEventListener('click', (event) => {
+      if (event.target === root) this.hide(); // the backdrop, not the card or its buttons
+    });
+  }
+
+  /** Whether the picker is showing. */
+  get isOpen() {
+    return !this.#root.hidden;
   }
 
   /** @param {(id: string) => void} fn called with the picked template id */
@@ -37,7 +48,7 @@ export class LayoutPicker {
   show() {
     this.#root.hidden = false;
     this.#paintThumbs();
-    this.#root.querySelector('button')?.focus();
+    this.#root.querySelector('.layout-btn')?.focus();
   }
 
   /** Hides the picker (after a pick or when leaving Card Mode). */

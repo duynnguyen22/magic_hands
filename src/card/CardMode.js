@@ -29,6 +29,9 @@ export class CardMode {
   #elapsedS = 0; // time spent in the current phase or countdown step
   #count = 0; // countdown number currently shown
   #hideMeFlag = false;
+  #clockS = 0; // time since construction, advanced only by update(dt)
+  /** @type {Map<string, number>} item kind → #clockS when it was last placed on this card */
+  #placedAtS = new Map();
 
   /**
    * @param {{ hooks?: CardHooks, templates?: Record<string, import('./templates.js').CardTemplate>,
@@ -56,11 +59,14 @@ export class CardMode {
     if (!template) throw new Error(`Unknown card template: ${templateId}`);
     this.#template = template;
     this.#session = new CardSession(template);
+    this.#placedAtS.clear();
     this.#enter('building');
   }
 
   /**
-   * Tries to put an item on the card.
+   * Tries to put an item on the card. An item with no free spot is rejected,
+   * unless its kind was placed less than REPLACE_GRACE_S ago: that is a held
+   * pose repeating, not a wrong guess, so it is ignored without scolding.
    * @param {string} item catalog key
    * @param {unknown} from opaque origin (e.g. which hand), passed through to hooks
    * @returns {'placed' | 'rejected' | 'ignored'}
@@ -69,9 +75,11 @@ export class CardMode {
     if (this.#phase !== 'building') return 'ignored';
     const spot = this.#session.place(item);
     if (!spot) {
+      if (this.#wasJustPlaced(item)) return 'ignored';
       this.#hooks.onReject?.({ item, from });
       return 'rejected';
     }
+    this.#placedAtS.set(item, this.#clockS);
     this.#hooks.onPlace?.({ spot, item, from });
     if (this.#session.isComplete) this.#enter('celebrating');
     return 'placed';
@@ -79,6 +87,7 @@ export class CardMode {
 
   /** Advances celebration and countdown timers. @param {number} dt seconds */
   update(dt) {
+    this.#clockS += dt;
     this.#elapsedS += dt;
     if (this.#phase === 'celebrating' && this.#elapsedS >= this.#timing.CELEBRATE_S) {
       this.#enter('countdown');
@@ -108,6 +117,7 @@ export class CardMode {
   newCard() {
     if (this.#phase === 'off') return;
     this.#session.reset();
+    this.#placedAtS.clear();
     this.#hooks.onReset?.();
     this.#enter('building');
   }
@@ -125,6 +135,11 @@ export class CardMode {
     // Re-announce the phase so the view re-reads hideMe.
     if (this.#phase !== 'off') this.#hooks.onPhase?.(this.#phase);
     return this.hideMe;
+  }
+
+  #wasJustPlaced(item) {
+    const placedAtS = this.#placedAtS.get(item);
+    return placedAtS !== undefined && this.#clockS - placedAtS < this.#timing.REPLACE_GRACE_S;
   }
 
   #enter(phase) {

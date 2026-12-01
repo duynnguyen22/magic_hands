@@ -84,6 +84,21 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
 }
 #card-hint::after { animation: hint-ripple 1.4s ease-out infinite; }
 
+/* Keyboard players (no camera): the key that fills the spot, as a keycap on the ring */
+#card-hint .hint-key {
+  position: absolute;
+  right: -10px;
+  bottom: -8px;
+  min-width: 1.6em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: 700 clamp(13px, 2.4vmin, 18px) / 1.2 'Fredoka', system-ui, sans-serif;
+  text-align: center;
+  color: #1b1b2f;
+  background: #ffd23f;
+  box-shadow: 0 2px 0 #b8901a;
+}
+
 @keyframes hint-bob { 50% { transform: translateY(-4px); } }
 @keyframes hint-breathe { 50% { transform: scale(1.08); } }
 @keyframes hint-ripple {
@@ -155,3 +170,4 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
   background: radial-gradient(ellipse at 50% 120%, #2b3f73 0%, #131a3a 45%, #05061a 100%);
 }
 .layout-name { font-weight: 700; font-size: 16px; white-space: nowrap; }
+#layout-cancel { padding: 10px 18px; } /* a comfortable touch target */

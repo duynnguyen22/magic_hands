@@ -23,7 +23,7 @@ const HEART_SPARKLE = 0xff5c9a;
  * @param {number} deps.itemScale  Sparkles appear this high above a new item.
  * @param {import('../card/CardMode.js').CardMode} deps.card  while on, items go to the card instead
  * @param {() => void} deps.openPicker  shows the card layout picker
- * @param {() => void} deps.closePicker  hides it without picking
+ * @param {() => boolean} deps.closePicker  hides it without picking; true if it was open
  * @param {() => number} [deps.now]
  * @returns {(action: import('../types.js').Action) => void}
  */
@@ -98,7 +98,8 @@ function cardHandlers({ card, toast, openPicker, closePicker }) {
       if (card.acceptsGestures) openPicker();
     },
     cardExit() {
-      closePicker();
+      // Esc with the picker open (e.g. C pressed mid-card) only backs out of the picker.
+      if (closePicker()) return;
       card.exit();
     },
     toggleHideMe() {

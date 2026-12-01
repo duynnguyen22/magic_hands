@@ -22,14 +22,18 @@ const TEXT_SHADOW = 'rgba(0, 0, 0, 0.5)';
  * @param {number} w canvas px
  * @param {number} h canvas px
  * @param {import('./templates.js').CardTemplate} template
- * @param {{ title?: string, name?: string, date?: string, showTitle?: boolean }} [text]
+ * @param {{ title?: string, name?: string, date?: string, showTitle?: boolean, titleOffset?: number }} [text]
+ *   `titleOffset` moves the title down by this fraction of h (negative = up), for the live drop-in;
+ *   the export leaves it at 0, the title's resting place
  */
-export function paintCardFrame(ctx, w, h, template, { title = template.title, name = '', date = '', showTitle = false } = {}) {
+export function paintCardFrame(ctx, w, h, template, {
+  title = template.title, name = '', date = '', showTitle = false, titleOffset = 0,
+} = {}) {
   const paintBand = FRAME_PAINTERS[template.frame];
   if (!paintBand) throw new Error(`Unknown card frame style: ${template.frame}`);
   if (showTitle) paintScrim(ctx, w, h);
   paintBand(ctx, w, h, template.palette);
-  if (showTitle && title) paintTitle(ctx, w, h, title, template.palette);
+  if (showTitle && title) paintTitle(ctx, w, h, title, template.palette, titleOffset);
   const ribbon = [name, date].filter(Boolean).join('  ·  ');
   if (ribbon) paintRibbon(ctx, w, h, ribbon, template.palette);
 }
@@ -54,11 +58,11 @@ function fitFont(ctx, text, weight, maxPx, maxWidth) {
   return size;
 }
 
-function paintTitle(ctx, w, h, title, palette) {
+function paintTitle(ctx, w, h, title, palette, offset) {
   ctx.save();
   const size = fitFont(ctx, title, 700, TITLE.MAX_SIZE * w, TITLE.MAX_WIDTH * w);
   const x = w / 2;
-  const y = TITLE.CENTER_Y * h;
+  const y = (TITLE.CENTER_Y + offset) * h;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

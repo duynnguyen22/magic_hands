@@ -9,7 +9,7 @@ const FIXTURE = Object.freeze({
     Object.freeze({ id: 'b', item: 'star', x: 0.9, y: 0.1, size: 1 }),
   ]),
 });
-const TIMING = { ...CARD, CELEBRATE_S: 1, STEP_S: 1 };
+const TIMING = { ...CARD, CELEBRATE_S: 1, STEP_S: 1, REPLACE_GRACE_S: 2 };
 
 let calls;
 let m;
@@ -107,5 +107,36 @@ describe('CardMode', () => {
     m.start('fixture');
     expect(m.toggleHideMe()).toBe(false);
     expect(calls.onPhase).toEqual(['building', 'building']);
+  });
+
+  it('ignores the same kind again while its pose is still held (no scolding)', () => {
+    m.start('fixture');
+    m.offerItem('tree', 'A');
+    m.update(1.4); // a held pose repeats after GESTURE.REPEAT_MS
+    expect(m.offerItem('tree', 'A')).toBe('ignored');
+    expect(calls.onReject).toEqual([]);
+  });
+
+  it('rejects the same kind once the grace time has passed', () => {
+    m.start('fixture');
+    m.offerItem('tree', 'A');
+    m.update(2);
+    expect(m.offerItem('tree', 'A')).toBe('rejected');
+    expect(calls.onReject).toHaveLength(1);
+  });
+
+  it('still rejects a kind that was not just placed', () => {
+    m.start('fixture');
+    m.offerItem('tree', 'A');
+    expect(m.offerItem('hat', 'A')).toBe('rejected');
+  });
+
+  it('forgets recent placements when a new card starts', () => {
+    const starOnly = { id: 'starOnly', spots: [{ id: 's', item: 'star', x: 0.5, y: 0.1, size: 1 }] };
+    const m2 = new CardMode({ hooks: recordingHooks(), templates: { fixture: FIXTURE, starOnly }, timing: TIMING });
+    m2.start('fixture');
+    m2.offerItem('tree', 'A');
+    m2.start('starOnly');
+    expect(m2.offerItem('tree', 'A')).toBe('rejected'); // this card never had a tree
   });
 });

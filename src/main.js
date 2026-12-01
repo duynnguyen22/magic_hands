@@ -72,7 +72,7 @@ const startScreen = new StartScreen({
 
 /* ---------- Card Mode ---------- */
 const cardOverlay = new CardOverlay({ root: $('card-overlay'), frameCanvas: $('card-frame'), hint: $('card-hint') });
-const picker = new LayoutPicker($('layout-picker'), CARD_TEMPLATES);
+const picker = new LayoutPicker($('layout-picker'), CARD_TEMPLATES, { cancelButton: $('layout-cancel') });
 const countdown = new Countdown({ number: $('countdown-number'), flash: $('flash') });
 const preview = new CardPreview({
   root: $('card-preview'), image: $('card-preview-image'), nameInput: $('card-name'),
