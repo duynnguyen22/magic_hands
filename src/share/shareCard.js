@@ -23,7 +23,8 @@ export function downloadBlob(blob, filename) {
  * Share the card with the Web Share API, or download it and copy the caption.
  * @param {Blob} blob PNG
  * @param {{filename:string, caption?:string, nav?:Navigator, download?:(blob:Blob, filename:string)=>void}} opts
- * @returns {Promise<'shared'|'downloaded'|'cancelled'>}
+ * @returns {Promise<'shared'|'downloaded'|'downloadedNoCaption'|'cancelled'>} 'downloaded' means the
+ *   caption was copied too; 'downloadedNoCaption' that the download went ahead without it
  */
 export async function shareCard(blob, { filename, caption = CARD.CAPTION, nav = navigator, download = downloadBlob }) {
   const files = [new File([blob], filename, { type: 'image/png' })];
@@ -37,10 +38,17 @@ export async function shareCard(blob, { filename, caption = CARD.CAPTION, nav = 
     }
   }
   download(blob, filename);
+  return (await copyText(nav, caption)) ? 'downloaded' : 'downloadedNoCaption';
+}
+
+/** @returns {Promise<boolean>} whether the text reached the clipboard */
+async function copyText(nav, text) {
+  if (!nav.clipboard?.writeText) return false;
   try {
-    await nav.clipboard?.writeText(caption);
+    await nav.clipboard.writeText(text);
+    return true;
   } catch {
     // Clipboard needs permission/focus; the caption is a bonus, the download already succeeded.
+    return false;
   }
-  return 'downloaded';
 }

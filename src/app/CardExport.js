@@ -101,7 +101,10 @@ export class CardExport {
   }
 
   async #share(png) {
-    if (await shareCard(png, { filename: FILENAME }) === 'downloaded') this.#toast.show(MESSAGES.downloaded);
+    const result = await shareCard(png, { filename: FILENAME });
+    // 'shared' / 'cancelled': the system share sheet already told the player what happened.
+    if (result === 'downloaded') this.#toast.show(MESSAGES.downloaded);
+    else if (result === 'downloadedNoCaption') this.#toast.show(MESSAGES.downloadedNoCaption);
   }
 
   /** Runs `use` with the current PNG. A button click is a user-facing edge: show failures, don't throw. */

@@ -23,7 +23,7 @@ describe('shareCard', () => {
   it('other share errors fall back to download', async () => {
     const nav = { canShare: () => true, share: () => Promise.reject(new Error('boom')) };
     const download = vi.fn();
-    expect(await shareCard(blob, { filename: 'card.png', nav, download })).toBe('downloaded');
+    expect(await shareCard(blob, { filename: 'card.png', nav, download })).toBe('downloadedNoCaption');
     expect(download).toHaveBeenCalledWith(blob, 'card.png');
   });
   it('falls back to download + caption copy', async () => {
@@ -33,8 +33,13 @@ describe('shareCard', () => {
     expect(download).toHaveBeenCalledWith(blob, 'card.png');
     expect(nav.clipboard.writeText).toHaveBeenCalledWith(CARD.CAPTION);
   });
-  it('ignores clipboard failure', async () => {
+  it('still downloads when the clipboard refuses, but says the caption was not copied', async () => {
     const nav = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };
-    expect(await shareCard(blob, { filename: 'c.png', nav, download: () => {} })).toBe('downloaded');
+    const download = vi.fn();
+    expect(await shareCard(blob, { filename: 'c.png', nav, download })).toBe('downloadedNoCaption');
+    expect(download).toHaveBeenCalledWith(blob, 'c.png');
+  });
+  it('says the caption was not copied when there is no clipboard API', async () => {
+    expect(await shareCard(blob, { filename: 'c.png', nav: {}, download: () => {} })).toBe('downloadedNoCaption');
   });
 });
