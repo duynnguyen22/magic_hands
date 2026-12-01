@@ -27,7 +27,6 @@ export function keyToAction(key) {
   return null;
 }
 
-
 /**
  * The key that spawns an item, e.g. to hint keyboard players which key fills the next card spot.
  * @param {string} item  Catalog item key.

@@ -157,7 +157,8 @@ function processHands(now) {
   const shownCursors = card.showsCursors ? result.cursors : [];
   cursors.set(shownCursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
   dom.label.textContent = result.label;
-  if (card.acceptsGestures) result.actions.forEach(dispatch);
+  // The layout picker is a dialog: poses made while reading it must not fill the card behind it.
+  if (card.acceptsGestures && !picker.isOpen) result.actions.forEach(dispatch);
 }
 
 function tick() {

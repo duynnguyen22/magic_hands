@@ -75,7 +75,10 @@ export class CardMode {
     if (this.#phase !== 'building') return 'ignored';
     const spot = this.#session.place(item);
     if (!spot) {
-      if (this.#wasJustPlaced(item)) return 'ignored';
+      if (this.#wasJustPlaced(item)) {
+        this.#placedAtS.set(item, this.#clockS); // each repeat extends the grace, however long the pose is held
+        return 'ignored';
+      }
       this.#hooks.onReject?.({ item, from });
       return 'rejected';
     }

@@ -117,6 +117,16 @@ describe('CardMode', () => {
     expect(calls.onReject).toEqual([]);
   });
 
+  it('keeps ignoring a pose held longer than the grace time', () => {
+    m.start('fixture');
+    m.offerItem('tree', 'A');
+    for (let i = 0; i < 4; i++) {
+      m.update(1.4);
+      expect(m.offerItem('tree', 'A')).toBe('ignored');
+    }
+    expect(calls.onReject).toEqual([]);
+  });
+
   it('rejects the same kind once the grace time has passed', () => {
     m.start('fixture');
     m.offerItem('tree', 'A');
