@@ -1,4 +1,9 @@
+@import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
+
 * { box-sizing: border-box; }
+
+/* Author rules below set display on some ids; keep the hidden attribute authoritative. */
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -15,6 +20,7 @@ body {
 #scene {
   position: fixed;
   inset: 0;
+  z-index: 1;
   width: 100vw;
   height: 100vh;
   display: block;
@@ -118,7 +124,7 @@ body {
 }
 
 /* ---------- Start overlay ---------- */
-#start {
+#start, #layout-picker {
   position: fixed;
   inset: 0;
   z-index: 20;

@@ -9,8 +9,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
+  <!-- Card Mode: the mirrored camera fills the screen behind the transparent 3D scene -->
+  <video id="bg-video" autoplay playsinline muted hidden></video>
+
   <!-- Full-screen 3D scene -->
   <canvas id="scene"></canvas>
+
+  <!-- Card Mode: the 4:5 card window (frame, title, ribbon) and the next-spot hint -->
+  <div id="card-overlay" hidden>
+    <canvas id="card-frame"></canvas>
+    <div id="card-hint" hidden></div>
+  </div>
 
   <!-- Camera view, top-left -->
   <div id="cam-wrap">
@@ -39,7 +48,21 @@
     <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute</p>
   </aside>
 
+  <!-- Card Mode buttons, top-right -->
+  <div id="hud-actions">
+    <button id="card-btn" class="hud-btn" hidden>🎴 Make a card</button>
+    <button id="hideme-btn" class="hud-btn" hidden>🙈 Hide me</button>
+  </div>
+
   <div id="toast"></div>
+
+  <!-- Card style chooser (buttons are built by LayoutPicker) -->
+  <div id="layout-picker" class="overlay" hidden>
+    <div class="card">
+      <h2>🎴 Pick a card style</h2>
+      <p>Fill every spot with gestures, then smile for the photo!</p>
+    </div>
+  </div>
 
   <!-- Start screen -->
   <div id="start">
@@ -47,6 +70,7 @@
       <h1>🎄 Magic Hands 🎄</h1>
       <p>Wave at your camera to fill the screen with Christmas.</p>
       <button id="start-btn">✨ Start the magic</button>
+      <button id="start-card-btn" hidden>🎴 Make a card</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>
     </div>

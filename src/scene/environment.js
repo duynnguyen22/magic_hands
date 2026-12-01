@@ -4,16 +4,22 @@ import { randFloat } from '../utils/math.js';
 
 /**
  * Static backdrop: snowy ground, forest silhouettes, stars and the moon.
- * Built once; nothing here animates.
+ * Built once; nothing here animates. Everything sits in one Group so the
+ * caller can hide the whole backdrop (Card Mode shows the camera instead).
  * @param {import('./Stage.js').Stage} stage
+ * @returns {THREE.Group} the backdrop, already added to the scene
  */
 export function buildEnvironment(stage) {
-  addGround(stage.scene, stage.groundY);
-  addForest(stage.scene, stage.groundY);
-  addSky(stage.scene);
+  const backdrop = new THREE.Group();
+  backdrop.name = 'backdrop';
+  addGround(backdrop, stage.groundY);
+  addForest(backdrop, stage.groundY);
+  addSky(backdrop);
+  stage.scene.add(backdrop);
+  return backdrop;
 }
 
-function addGround(scene, groundY) {
+function addGround(parent, groundY) {
   const geometry = new THREE.PlaneGeometry(80, 30, 160, 60);
   const pos = geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -25,21 +31,21 @@ function addGround(scene, groundY) {
   const ground = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xeef4ff, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, groundY - 0.08, -6);
-  scene.add(ground);
+  parent.add(ground);
 }
 
-function addForest(scene, groundY) {
+function addForest(parent, groundY) {
   const material = new THREE.MeshStandardMaterial({ color: 0x173a52, flatShading: true });
   const trees = 46;
   for (let i = 0; i < trees; i++) {
     const s = randFloat(1, 2.8);
     const tree = new THREE.Mesh(new THREE.ConeGeometry(0.9 * s, 3 * s, 6), material);
     tree.position.set(-32 + i * 1.4 + Math.random(), groundY + 1.5 * s - 0.2, randFloat(-15, -10));
-    scene.add(tree);
+    parent.add(tree);
   }
 }
 
-function addSky(scene) {
+function addSky(parent) {
   const glow = getGlowTexture();
 
   const count = 500;
@@ -49,7 +55,7 @@ function addSky(scene) {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+  parent.add(new THREE.Points(geometry, new THREE.PointsMaterial({
     size: 0.18, map: glow, transparent: true, depthWrite: false, fog: false,
   })));
 
@@ -64,5 +70,5 @@ function addSky(scene) {
   }));
   halo.scale.setScalar(9);
   halo.position.copy(moon.position);
-  scene.add(moon, halo);
+  parent.add(moon, halo);
 }

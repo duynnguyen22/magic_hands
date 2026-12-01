@@ -23,7 +23,7 @@ const template = (t) => Object.freeze({
 export const CARD_TEMPLATES = Object.freeze({
   classic: template({
     id: 'classic', name: 'Classic', emoji: '🎄', title: 'Merry Christmas!',
-    palette: { frame: '#c62828', accent: '#ffffff', title: '#fff8e1', text: '#fff8e1' },
+    palette: { frame: '#e63946', accent: '#ffffff', title: '#fff8e1', text: '#fff8e1' },
     frame: 'candy',
     spots: [
       spot('star', 'star', 0.15, 0.24, 0.55),
