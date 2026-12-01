@@ -88,11 +88,14 @@ function itemHooks({ stage, items, catalog, bursts, toast, sfx }) {
 }
 
 /** Camera or snowy backdrop, HUD state, and closing whatever the new phase doesn't use. */
-function showView({ hud, backdrop, bgVideo, countdown, preview }, phase, hideMe) {
+function showView({ stage, hud, backdrop, bgVideo, countdown, preview }, phase, hideMe) {
   const isOn = phase !== 'off';
+  const isCameraShown = isOn && !hideMe;
   hud.setActive(isOn, hideMe);
   backdrop.visible = hideMe || !isOn;
-  showVideo(bgVideo, isOn && !hideMe);
+  showVideo(bgVideo, isCameraShown);
+  // Hands must map onto the full-screen camera the player sees (cursors, flight starts).
+  stage.setCoverSource(isCameraShown ? bgVideo : null);
   if (phase !== 'countdown') countdown.hide();
   if (phase !== 'preview') preview.close();
 }

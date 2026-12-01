@@ -1,10 +1,12 @@
-/* Card Mode: camera behind the transparent WebGL canvas, mirrored like the camera panel */
+/* Card Mode: camera behind the transparent WebGL canvas, mirrored like the camera panel.
+   Sized like the renderer (innerWidth × innerHeight), not 100vh: on phones 100vh is taller
+   than the visible area, and the export's crop maths assumes innerWidth × innerHeight. */
 #bg-video {
   position: fixed;
   inset: 0;
   z-index: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
 }

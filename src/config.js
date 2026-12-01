@@ -48,7 +48,13 @@ export const MEDIAPIPE = Object.freeze({
   MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
 });
 
-export const CAMERA = Object.freeze({ WIDTH: 640, HEIGHT: 480 });
+/**
+ * Camera request (an ideal, not a must: the browser may pick another size).
+ * 1280×720 keeps the card photo sharp (the 1080×1350 export would upscale a 640×480
+ * frame ~3.75×); MediaPipe downsamples internally. Nothing else assumes this size:
+ * the overlay, crop and heart maths all read the video's actual videoWidth/Height.
+ */
+export const CAMERA = Object.freeze({ WIDTH: 1280, HEIGHT: 720 });
 
 /** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
 export const MAX_FRAME_DT = 0.05;

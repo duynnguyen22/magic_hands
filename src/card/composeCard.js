@@ -1,5 +1,5 @@
 import { CARD } from '../config.js';
-import { videoCropForRect } from './cardGeometry.js';
+import { clampSourceRect, videoCropForRect } from './cardGeometry.js';
 import { paintCardFrame } from './paintCardFrame.js';
 
 /** Night-sky stops, same colours as the `body` gradient in style.css. */
@@ -29,9 +29,9 @@ function paintNight(ctx, w, h) {
 }
 
 function paintMirroredVideo(ctx, video, view, rect, w, h) {
-  const { sx, sy, sw, sh } = videoCropForRect({
-    videoW: video.videoWidth, videoH: video.videoHeight, viewW: view.w, viewH: view.h, rect,
-  });
+  const { videoWidth: videoW, videoHeight: videoH } = video;
+  const crop = videoCropForRect({ videoW, videoH, viewW: view.w, viewH: view.h, rect });
+  const { sx, sy, sw, sh } = clampSourceRect(crop, videoW, videoH);
   ctx.save();
   ctx.translate(w, 0);
   ctx.scale(-1, 1); // match the mirrored selfie view the player saw
@@ -39,11 +39,18 @@ function paintMirroredVideo(ctx, video, view, rect, w, h) {
   ctx.restore();
 }
 
+/** The card rect of the WebGL canvas (CSS px × dpr = canvas px), kept inside the canvas. */
+function paintScene(ctx, sceneCanvas, rect, dpr, w, h) {
+  const crop = { sx: rect.x * dpr, sy: rect.y * dpr, sw: rect.w * dpr, sh: rect.h * dpr };
+  const { sx, sy, sw, sh } = clampSourceRect(crop, sceneCanvas.width, sceneCanvas.height);
+  ctx.drawImage(sceneCanvas, sx, sy, sw, sh, 0, 0, w, h);
+}
+
 /**
  * Compose the final card image: camera (or night gradient), 3D scene, frame.
  * @param {object} o
  * @param {HTMLVideoElement|null} o.video null (or no metadata yet) uses the night gradient
- * @param {CanvasImageSource} o.sceneCanvas transparent WebGL canvas
+ * @param {HTMLCanvasElement} o.sceneCanvas transparent WebGL canvas
  * @param {{x:number,y:number,w:number,h:number}} o.rect card rect in CSS px
  * @param {{w:number,h:number,dpr:number}} o.view viewport CSS size and renderer pixel ratio
  * @param {import('./templates.js').CardTemplate} o.template
@@ -63,8 +70,7 @@ export function composeCard({
   const ctx = canvas.getContext('2d');
   if (video && video.videoWidth > 0) paintMirroredVideo(ctx, video, view, rect, w, h);
   else paintNight(ctx, w, h);
-  const { dpr } = view;
-  ctx.drawImage(sceneCanvas, rect.x * dpr, rect.y * dpr, rect.w * dpr, rect.h * dpr, 0, 0, w, h);
+  paintScene(ctx, sceneCanvas, rect, view.dpr, w, h);
   if (paintFrame) paintCardFrame(ctx, w, h, template, { name, date, showTitle: true });
   return canvas;
 }
