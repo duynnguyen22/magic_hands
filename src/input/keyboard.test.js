@@ -17,6 +17,12 @@ describe('keyToAction', () => {
     expect(keyToAction(key)).toMatchObject({ type });
   });
 
+  it.each([
+    ['c', 'cardStart'], ['C', 'cardStart'], ['Escape', 'cardExit'], ['h', 'toggleHideMe'],
+  ])('key %s → %s', (key, type) => {
+    expect(keyToAction(key)).toEqual({ type });
+  });
+
   it('ignores unmapped keys', () => {
     expect(keyToAction('x')).toBeNull();
     expect(keyToAction('Enter')).toBeNull();

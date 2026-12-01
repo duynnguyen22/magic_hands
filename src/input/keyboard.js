@@ -18,6 +18,9 @@ export function keyToAction(key) {
   if (k === '0') return { type: 'melt' };
   if (k === 'b') return { type: 'blizzard' };
   if (k === 'm') return { type: 'toggleMute' };
+  if (k === 'c') return { type: 'cardStart' };
+  if (k === 'escape') return { type: 'cardExit' };
+  if (k === 'h') return { type: 'toggleHideMe' };
   return null;
 }
 
