@@ -36,8 +36,8 @@ Hold a gesture to keep the goodies coming. No camera? Press `1`–`7`,
 
 Press **Make a card** (or `C`), pick a style, and fill the glowing spots with gestures.
 Card full? Confetti, "Smile! 3‑2‑1", snap: you get a 1080×1350 Christmas card with you in it.
-Add your name, then Share or Download. Camera shy? `H` hides you behind the snowy night.
-The photo never leaves your device unless you share it.
+Add your name, then Download. Camera shy? `H` hides you behind the snowy night.
+The photo never leaves your device.
 
 ## Made with
 

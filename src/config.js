@@ -72,7 +72,6 @@ export const CARD = Object.freeze({
   STEP_S: 1,           // seconds per countdown number
   // Card-space rectangle (0..1) where the face should sit
   FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
-  CAPTION: 'Made my Christmas card with my hands 🎄✨ #MagicHands #MerryChristmas',
 });
 
 const MS_PER_S = 1000;

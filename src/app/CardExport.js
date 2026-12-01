@@ -1,16 +1,16 @@
 import { MESSAGES } from './messages.js';
 import { frameCard } from '../card/composeCard.js';
 import { sanitizeName, saveName } from '../card/cardText.js';
-import { downloadBlob, shareCard } from '../share/shareCard.js';
+import { downloadBlob } from '../share/downloadBlob.js';
 
-/** Name of the saved / shared PNG. */
+/** Name of the saved PNG. */
 const FILENAME = 'magic-hands-card.png';
 /** Wait this long after the last keystroke before re-lettering the card (PNG encoding isn't free). */
 const NAME_REPAINT_MS = 150;
 
 /**
  * The finished card after the photo: keeps the frameless photo, re-letters
- * it when the name changes, and handles the preview's Share / Download buttons.
+ * it when the name changes, and handles the preview's Download button.
  */
 export class CardExport {
   #preview;
@@ -21,9 +21,9 @@ export class CardExport {
   #date = '';
   /** @type {HTMLCanvasElement | null} photo + 3D scene, no frame */
   #photo = null;
-  /** @type {HTMLCanvasElement | null} what Share/Download save */
+  /** @type {HTMLCanvasElement | null} what Download saves */
   #final = null;
-  /** @type {Promise<Blob> | null} encoded early so Share runs while the click still counts as a user gesture */
+  /** @type {Promise<Blob> | null} encoded early so Download starts while the click still counts as a user gesture */
   #png = null;
   #repaintTimer = 0;
 
@@ -40,7 +40,6 @@ export class CardExport {
     this.#toast = toast;
     this.#getTemplate = getTemplate;
     preview.onNameChange((raw) => this.#onNameChange(raw));
-    preview.onShare(() => this.#save((png) => this.#share(png)));
     preview.onDownload(() => this.#save(async (png) => downloadBlob(png, FILENAME)));
   }
 
@@ -98,13 +97,6 @@ export class CardExport {
     this.#final = frameCard(this.#photo, this.#getTemplate(), { name: this.#name, date: this.#date });
     this.#png = toPngBlob(this.#final);
     this.#png.catch(() => {}); // reported by #save when a button actually needs it
-  }
-
-  async #share(png) {
-    const result = await shareCard(png, { filename: FILENAME });
-    // 'shared' / 'cancelled': the system share sheet already told the player what happened.
-    if (result === 'downloaded') this.#toast.show(MESSAGES.downloaded);
-    else if (result === 'downloadedNoCaption') this.#toast.show(MESSAGES.downloadedNoCaption);
   }
 
   /** Runs `use` with the current PNG. A button click is a user-facing edge: show failures, don't throw. */

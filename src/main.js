@@ -77,7 +77,7 @@ const picker = new LayoutPicker($('layout-picker'), CARD_TEMPLATES, { cancelButt
 const countdown = new Countdown({ number: $('countdown-number'), flash: $('flash') });
 const preview = new CardPreview({
   root: $('card-preview'), image: $('card-preview-image'), nameInput: $('card-name'),
-  share: $('card-share'), download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
+  download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
 });
 const hud = new CardHud({
   body: document.body, cardButton: $('card-btn'), hideMeButton: $('hideme-btn'),

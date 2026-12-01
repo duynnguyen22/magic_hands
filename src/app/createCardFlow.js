@@ -19,7 +19,7 @@ const CARD_FONTS = Object.freeze(['700 1em Fredoka', '600 1em Fredoka']);
  * @param {import('../ui/CardOverlay.js').CardOverlay} deps.overlay
  * @param {import('../ui/LayoutPicker.js').LayoutPicker} deps.picker
  * @param {import('../ui/CardPreview.js').CardPreview} deps.preview
- * @param {import('./CardExport.js').CardExport} deps.exporter  lettering, Share and Download of the photo
+ * @param {import('./CardExport.js').CardExport} deps.exporter  lettering and Download of the photo
  * @param {import('../ui/Countdown.js').Countdown} deps.countdown
  * @param {import('../ui/Toast.js').Toast} deps.toast
  * @param {import('../audio/Sfx.js').Sfx} deps.sfx

@@ -35,7 +35,7 @@ src/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
-    CardExport.js           The finished photo: re-letters it on name edits; Share / Download.
+    CardExport.js           The finished photo: re-letters it on name edits; Download.
     createGameHooks.js      RushGame hooks: hit pops a short-lived item at the hand, HUD, results, sound.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     messages.js             User-facing text not tied to one item.
@@ -64,7 +64,7 @@ src/
     RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 🙌 bonus) with an injected rng.
-  share/shareCard.js   Web Share API, or download + copy caption.
+  share/downloadBlob.js Saves the finished PNG through a temporary download link.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, CardOverlay, LayoutPicker,
@@ -209,7 +209,7 @@ photo has to be read in the same task.
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `shareCard`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`,
+    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`,
     plus `createActionHandler` (card and game actions, with fakes).
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).

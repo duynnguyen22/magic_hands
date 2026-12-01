@@ -1,5 +1,5 @@
 /**
- * Modal shown after the photo: the finished card, a name field and four buttons.
+ * Modal shown after the photo: the finished card, a name field and three buttons.
  * It only reports clicks; what they do is decided by the caller.
  */
 export class CardPreview {
@@ -7,7 +7,7 @@ export class CardPreview {
 
   /**
    * @param {{ root: HTMLElement, image: HTMLImageElement, nameInput: HTMLInputElement,
-   *   share: HTMLButtonElement, download: HTMLButtonElement,
+   *   download: HTMLButtonElement,
    *   retake: HTMLButtonElement, newCard: HTMLButtonElement }} els
    */
   constructor(els) {
@@ -37,11 +37,6 @@ export class CardPreview {
   close() {
     this.#els.root.hidden = true;
     this.#els.image.removeAttribute('src');
-  }
-
-  /** @param {() => void} fn */
-  onShare(fn) {
-    this.#els.share.addEventListener('click', fn);
   }
 
   /** @param {() => void} fn */
