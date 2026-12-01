@@ -1,19 +1,21 @@
-/** The start overlay: start, make-a-card and keyboard buttons, and a status line. */
+/** The start overlay: start, make-a-card, Gesture Rush and keyboard buttons, and a status line. */
 export class StartScreen {
   #root;
   #startButton;
   #cardButton;
+  #gameButton;
   #keyboardButton;
   #status;
 
   /**
    * @param {{ root: HTMLElement, startButton: HTMLButtonElement, cardButton: HTMLButtonElement,
-   *   keyboardButton: HTMLButtonElement, status: HTMLElement }} els
+   *   gameButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement }} els
    */
-  constructor({ root, startButton, cardButton, keyboardButton, status }) {
+  constructor({ root, startButton, cardButton, gameButton, keyboardButton, status }) {
     this.#root = root;
     this.#startButton = startButton;
     this.#cardButton = cardButton;
+    this.#gameButton = gameButton;
     this.#keyboardButton = keyboardButton;
     this.#status = status;
   }
@@ -28,6 +30,11 @@ export class StartScreen {
     this.#cardButton.addEventListener('click', handler);
   }
 
+  /** @param {() => void} handler start the camera, then go straight to a Gesture Rush round */
+  onStartGame(handler) {
+    this.#gameButton.addEventListener('click', handler);
+  }
+
   /** @param {() => void} handler */
   onKeyboardOnly(handler) {
     this.#keyboardButton.addEventListener('click', handler);
@@ -40,6 +47,7 @@ export class StartScreen {
   setBusy(busy) {
     this.#startButton.disabled = busy;
     this.#cardButton.disabled = busy;
+    this.#gameButton.disabled = busy;
   }
 
   hide() {

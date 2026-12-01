@@ -1,0 +1,92 @@
+import { GAME } from '../config.js';
+import { MESSAGES } from './messages.js';
+import { gestureForItem } from '../gestures/gestureMap.js';
+import { pick } from '../utils/math.js';
+import { recordScore } from './bestScore.js';
+
+/** Sound for a bonus hit; the handler kept the effect quiet so the game owns the feedback. */
+const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
+
+/**
+ * Builds the RushGame hooks: how the app shows game events (HUD, results, 3D items, sound).
+ * Decides nothing itself; RushGame says what happened.
+ *
+ * @param {object} deps
+ * @param {import('../scene/Stage.js').Stage} deps.stage
+ * @param {import('../items/ItemManager.js').ItemManager} deps.items
+ * @param {typeof import('../items/catalog.js').ITEM_CATALOG} deps.catalog
+ * @param {import('../effects/ParticleBursts.js').ParticleBursts} deps.bursts
+ * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {import('../audio/Sfx.js').Sfx} deps.sfx
+ * @param {import('../ui/Countdown.js').Countdown} deps.countdown
+ * @param {import('../ui/GameHud.js').GameHud} deps.hud
+ * @param {import('../ui/GameResults.js').GameResults} deps.results
+ * @param {(score: number) => { best: number, isNewBest: boolean }} [deps.record]  saves the best score
+ * @returns {import('../game/RushGame.js').RushHooks}
+ */
+export function createGameHooks(deps) {
+  const { hud, sfx, toast, countdown, results, record = recordScore } = deps;
+  return {
+    onPhase(phase) {
+      hud.setActive(phase !== 'off');
+      hud.showBoard(phase === 'countdown' || phase === 'playing');
+      if (phase !== 'playing') hud.hideTarget();
+      if (phase !== 'results') results.hide();
+      if (phase === 'countdown') deps.items.meltAll(); // a clean stage for the round
+      if (phase === 'playing') toast.show(MESSAGES.gameGo);
+      if (phase !== 'countdown') countdown.hide();
+    },
+    onCountdown(n) {
+      countdown.show(n);
+      sfx.play('beep');
+    },
+    onTarget({ target }) {
+      hud.showTarget(describeTarget(target, deps.catalog));
+    },
+    onHit(e) {
+      hud.popPoints(`+${e.points}`);
+      if (e.target.kind === 'item') popItem(deps, e.target.item, e.at);
+      else sfx.play(BONUS_SOUNDS[e.target.kind]);
+    },
+    onWrong() {
+      hud.shake();
+      toast.show(pick(MESSAGES.gameWrong));
+      sfx.play('boop');
+    },
+    onTimeout({ target }) {
+      hud.shake();
+      if (!target.isBonus) toast.show(pick(MESSAGES.gameTimeout));
+    },
+    onEnd(stats) {
+      const { best, isNewBest } = record(stats.score);
+      results.show({ ...stats, best, isNewBest });
+      sfx.play(isNewBest ? 'cheer' : 'beep');
+    },
+  };
+}
+
+/**
+ * What the target card shows: "Make a 🎁 ✌️", or a gold "BONUS ×3 🫶" for two-hand moves.
+ * @param {import('../game/rushTargets.js').RushTarget} target
+ * @param {typeof import('../items/catalog.js').ITEM_CATALOG} catalog
+ */
+function describeTarget(target, catalog) {
+  if (target.kind === 'item') {
+    return {
+      label: MESSAGES.gameMake, emoji: catalog[target.item].emoji,
+      gesture: gestureForItem(target.item) ?? '', isBonus: false,
+    };
+  }
+  return {
+    label: MESSAGES.gameBonus, emoji: MESSAGES.bonusTargets[target.kind],
+    gesture: MESSAGES.bonusGestures[target.kind], isBonus: true,
+  };
+}
+
+/** The real 3D item pops at the hand with sparkles, then melts quickly to keep the stage clear. */
+function popItem({ stage, items, catalog, bursts, sfx }, item, at) {
+  if (!at) return;
+  const obj = items.spawn(item, stage.toWorld(at), { lifetimeS: GAME.ITEM_LIFETIME_S });
+  bursts.spawn(obj.position, catalog[item].color);
+  sfx.play('spawn');
+}

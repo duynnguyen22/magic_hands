@@ -22,13 +22,14 @@ const HEART_SPARKLE = 0xff5c9a;
  * @param {import('../audio/Sfx.js').Sfx} deps.sfx
  * @param {number} deps.itemScale  Sparkles appear this high above a new item.
  * @param {import('../card/CardMode.js').CardMode} deps.card  while on, items go to the card instead
+ * @param {import('../game/RushGame.js').RushGame} deps.game  while on, input goes to the game instead
  * @param {() => void} deps.openPicker  shows the card layout picker
  * @param {() => boolean} deps.closePicker  hides it without picking; true if it was open
  * @param {() => number} [deps.now]
  * @returns {(action: import('../types.js').Action) => void}
  */
 export function createActionHandler(deps) {
-  const handlers = { ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps) };
+  const handlers = { ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps), ...gameHandlers(deps) };
 
   return (action) => {
     const handle = handlers[action.type];
@@ -40,11 +41,19 @@ export function createActionHandler(deps) {
   };
 }
 
-/** spawn / melt: free play makes and melts items; on a card they fill it or start it over. */
-function itemHandlers({ stage, items, catalog, bursts, toast, sfx, itemScale, card }) {
+/**
+ * spawn / melt: free play makes and melts items; on a card they fill it or start it over;
+ * in a game a spawn is a guess at the target (RushGame's hooks give the feedback).
+ */
+function itemHandlers({ stage, items, catalog, bursts, toast, sfx, itemScale, card, game }) {
   const isCardOn = () => card.phase !== 'off';
   return {
-    spawn({ item, at }) {
+    spawn(action) {
+      const { item, at } = action;
+      if (game.isActive) {
+        if (game.isPlaying) game.offerAction(action);
+        return;
+      }
       if (isCardOn()) {
         card.offerItem(item, stage.toWorld(at)); // CardMode's hooks do the placing and the feedback
         return;
@@ -56,6 +65,7 @@ function itemHandlers({ stage, items, catalog, bursts, toast, sfx, itemScale, ca
       sfx.play('spawn');
     },
     melt() {
+      if (game.isActive) return; // the board clears itself; melting mid-round would only confuse
       if (isCardOn()) {
         card.newCard();
         return;
@@ -70,17 +80,26 @@ function itemHandlers({ stage, items, catalog, bursts, toast, sfx, itemScale, ca
   };
 }
 
-/** Effects that work the same in free play and on a card. */
-function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, now = () => performance.now() }) {
+/**
+ * Effects that work the same in free play and on a card. In a game the two-hand moves
+ * only play when they hit a bonus target, and quietly: the game's hooks give the feedback.
+ */
+function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, now = () => performance.now() }) {
+  /** True when a game is on and this action should not play (not a hit, or not playing). */
+  const isBlockedByGame = (action) => game.isActive && !(game.isPlaying && game.offerAction(action) === 'hit');
   return {
-    blizzard() {
+    blizzard(action) {
+      if (isBlockedByGame(action)) return;
       snow.startBlizzard(now());
+      if (game.isActive) return;
       toast.show(MESSAGES.blizzard);
       sfx.play('wind');
     },
-    hearts({ at }) {
-      const center = hearts.show(stage.toWorld(at));
+    hearts(action) {
+      if (isBlockedByGame(action)) return;
+      const center = hearts.show(stage.toWorld(action.at));
       bursts.spawn(center, HEART_SPARKLE);
+      if (game.isActive) return;
       toast.show(pick(MESSAGES.hearts));
       sfx.play('love');
     },
@@ -91,21 +110,42 @@ function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, now = () => p
 }
 
 /** Entering, leaving and hiding yourself in Card Mode. */
-function cardHandlers({ card, toast, openPicker, closePicker }) {
+function cardHandlers({ card, game, toast, openPicker, closePicker }) {
+  const exitCard = () => {
+    // Esc with the picker open (e.g. C pressed mid-card) only backs out of the picker.
+    if (closePicker()) return;
+    card.exit();
+  };
   return {
     cardStart() {
+      if (game.isActive) return; // one mode at a time
       // Mid-photo (celebrating → preview) the card is finished; the preview has its own New card.
       if (card.acceptsGestures) openPicker();
     },
-    cardExit() {
-      // Esc with the picker open (e.g. C pressed mid-card) only backs out of the picker.
-      if (closePicker()) return;
-      card.exit();
+    cardExit: exitCard,
+    leave() {
+      if (game.isActive) game.exit();
+      else exitCard();
     },
     toggleHideMe() {
       if (card.phase === 'off') return; // only means something on a card; free play stays as it was
       // CardMode re-announces the phase, so the hooks swap camera/backdrop.
       toast.show(card.toggleHideMe() ? MESSAGES.hideMeOn : MESSAGES.hideMeOff);
+    },
+  };
+}
+
+/** Starting and leaving a Gesture Rush round. */
+function gameHandlers({ card, game, closePicker }) {
+  return {
+    gameStart() {
+      if (card.phase !== 'off') return; // one mode at a time
+      if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
+      closePicker();
+      game.start();
+    },
+    gameExit() {
+      game.exit();
     },
   };
 }

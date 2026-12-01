@@ -22,4 +22,13 @@ export const MESSAGES = Object.freeze({
   saveFailed: "Couldn't save the card 😿 Try again?",
   makeCardButton: '🎴 Make a card',
   exitCardButton: '✖ Exit card',
+  playGameButton: '🎯 Play Rush',
+  exitGameButton: '✖ Exit game',
+  gameGo: 'Go! 🎯',
+  gameMake: 'Make a',
+  gameBonus: 'BONUS ×3',
+  gameWrong: ['Oops! Streak lost 🙈', 'Not that one! 😅', 'Wrong gesture 👀'],
+  gameTimeout: ['Too slow! ⏰', 'Missed it! 💨'],
+  bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '🙌' }),
+  bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Two open palms' }),
 });

@@ -26,12 +26,16 @@ import { LayoutPicker } from './ui/LayoutPicker.js';
 import { Countdown } from './ui/Countdown.js';
 import { CardPreview } from './ui/CardPreview.js';
 import { CardHud } from './ui/CardHud.js';
+import { GameHud } from './ui/GameHud.js';
+import { GameResults } from './ui/GameResults.js';
 import { Sfx } from './audio/Sfx.js';
 import { CardMode } from './card/CardMode.js';
 import { CARD_TEMPLATES } from './card/templates.js';
+import { RushGame } from './game/RushGame.js';
 import { createActionHandler } from './app/createActionHandler.js';
 import { createCardHooks } from './app/createCardHooks.js';
 import { createCardFlow } from './app/createCardFlow.js';
+import { createGameHooks } from './app/createGameHooks.js';
 import { CardExport } from './app/CardExport.js';
 import { MESSAGES } from './app/messages.js';
 
@@ -63,11 +67,8 @@ const sfx = new Sfx();
 const overlay = new HandOverlay(dom.overlay, dom.video);
 const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
-  root: $('start'),
-  startButton: $('start-btn'),
-  cardButton: $('start-card-btn'),
-  keyboardButton: $('kbd-btn'),
-  status: $('status'),
+  root: $('start'), startButton: $('start-btn'), cardButton: $('start-card-btn'),
+  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'),
 });
 
 /* ---------- Card Mode ---------- */
@@ -95,10 +96,23 @@ const cardFlow = createCardFlow({
   bgVideo: dom.bgVideo, fonts: document.fonts,
 });
 
+/* ---------- Gesture Rush ---------- */
+const gameHud = new GameHud({
+  body: document.body, button: $('game-btn'), board: $('game-hud'),
+  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton },
+});
+const results = new GameResults($('game-results'));
+const game = new RushGame({
+  hooks: createGameHooks({ stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results }),
+});
+
 const dispatch = createActionHandler({
   stage, items, catalog: ITEM_CATALOG, bursts, hearts, snow, toast, sfx, itemScale: ITEMS.SCALE,
-  card, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
+  card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
 });
+gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
+results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
+results.onBack(() => dispatch({ type: 'gameExit' }));
 hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'cardExit' }));
 hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));
 window.addEventListener('resize', () => cardFlow.resize());
@@ -132,9 +146,12 @@ async function startMagic() {
 }
 
 startScreen.onStart(startMagic);
-startScreen.onStartCard(async () => {
-  if (await startMagic()) dispatch({ type: 'cardStart' });
-});
+/** Start-screen shortcut: camera and model first, then straight into a mode. */
+const startThen = (type) => async () => {
+  if (await startMagic()) dispatch({ type });
+};
+startScreen.onStartCard(startThen('cardStart'));
+startScreen.onStartGame(startThen('gameStart'));
 
 startScreen.onKeyboardOnly(() => {
   sfx.unlock();
@@ -169,6 +186,8 @@ function tick() {
 
   if (tracker) processHands(now);
   card.update(dt);
+  game.update(dt);
+  if (game.isActive) gameHud.render(game); // reads score/clock/timer bar; no time of its own
   snow.update(dt, t, now);
   items.update(dt, t, snow.wind);
   bursts.update(dt);

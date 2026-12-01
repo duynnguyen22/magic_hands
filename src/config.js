@@ -74,3 +74,30 @@ export const CARD = Object.freeze({
   FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
   CAPTION: 'Made my Christmas card with my hands 🎄✨ #MagicHands #MerryChristmas',
 });
+
+const MS_PER_S = 1000;
+
+/** 🎯 Gesture Rush: make the shown gesture before its timer runs out. */
+export const GAME = Object.freeze({
+  ROUND_S: 60,              // length of a round
+  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
+  STEP_S: 1,                // seconds per countdown number
+  ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
+  BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // two-hand bonus targets
+  BONUS_CHANCE: 0.15,       // chance a new target is a bonus
+  BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
+  BONUS_GAP_S: 8,           // bonuses at least this far apart
+  // no blizzard target until two palms can fire again (any blizzard, even an ignored one, starts the cooldown)
+  BLIZZARD_REST_S: GESTURE.BLIZZARD_COOLDOWN_MS / MS_PER_S,
+  BONUS_FACTOR: 3,          // bonus targets score this many times more
+  LIMIT_START_S: 3,         // time per target at streak 0
+  LIMIT_STEP_S: 0.15,       // less time per streak step
+  LIMIT_MIN_S: 1.2,         // never less than this
+  BONUS_LIMIT_S: 4,         // two-hand bonus targets always get this long (harder to make)
+  BASE_POINTS: 100,         // points per hit
+  SPEED_POINTS: 100,        // extra points for an instant hit, scaled by time left
+  // [streak reached, multiplier], highest first
+  MULTIPLIERS: Object.freeze([Object.freeze([10, 4]), Object.freeze([6, 3]), Object.freeze([3, 2])]),
+  HELD_GRACE_S: 1.5,        // a repeat of the item just hit is ignored this long (> GESTURE.REPEAT_MS)
+  ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
+});

@@ -26,6 +26,11 @@
  *   | { type: 'toggleMute' }
  *   | { type: 'cardStart' }
  *   | { type: 'cardExit' }
- *   | { type: 'toggleHideMe' }} Action
+ *   | { type: 'toggleHideMe' }
+ *   | { type: 'gameStart' }
+ *   | { type: 'gameExit' }
+ *   | { type: 'leave' }} Action
+ *
+ * `leave` (Esc) backs out of whatever mode is on: the game, else the card.
  */
 export {};

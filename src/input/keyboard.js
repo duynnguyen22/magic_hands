@@ -22,7 +22,8 @@ export function keyToAction(key) {
   if (k === 'b') return { type: 'blizzard' };
   if (k === 'm') return { type: 'toggleMute' };
   if (k === 'c') return { type: 'cardStart' };
-  if (k === 'escape') return { type: 'cardExit' };
+  if (k === 'g') return { type: 'gameStart' };
+  if (k === 'escape') return { type: 'leave' };
   if (k === 'h') return { type: 'toggleHideMe' };
   return null;
 }

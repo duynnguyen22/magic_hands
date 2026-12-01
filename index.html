@@ -45,14 +45,18 @@
       <li><span>🙌</span> Two palms <b>❄️ Blizzard</b></li>
       <li><span>🫶</span> Hand heart <b>💖 Love</b></li>
     </ul>
-    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · Esc leave card</p>
+    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · G game · Esc leave</p>
   </aside>
 
   <!-- Card Mode buttons, top-right -->
   <div id="hud-actions">
     <button id="card-btn" class="hud-btn">🎴 Make a card</button>
+    <button id="game-btn" class="hud-btn">🎯 Play Rush</button>
     <button id="hideme-btn" class="hud-btn" aria-pressed="false" hidden>🙈 Hide me</button>
   </div>
+
+  <!-- Gesture Rush: score board and target card (hidden until a round starts) -->
+  <div id="game-hud" hidden></div>
 
   <div id="toast"></div>
 
@@ -75,6 +79,22 @@
     </div>
   </div>
 
+  <!-- Gesture Rush: end-of-round results -->
+  <div id="game-results" hidden>
+    <div class="card">
+      <h2>🎯 Time's up!</h2>
+      <div id="game-score-final" data-stat="score">0</div>
+      <p id="game-new-best" data-stat="newBest" hidden>New best! 🏆</p>
+      <div class="game-results-stats">
+        <div>Best <b data-stat="best">0</b></div>
+        <div>Hits <b data-stat="hits">0</b></div>
+        <div>Longest streak <b data-stat="bestStreak">0</b></div>
+      </div>
+      <button id="game-again" data-stat="playAgain">🔁 Play again</button>
+      <button id="game-back" data-stat="back" class="ghost">Back to free play</button>
+    </div>
+  </div>
+
   <!-- Card style chooser (buttons are built by LayoutPicker) -->
   <div id="layout-picker" class="overlay" hidden>
     <div class="card">
@@ -91,6 +111,7 @@
       <p>Wave at your camera to fill the screen with Christmas.</p>
       <button id="start-btn">✨ Start the magic</button>
       <button id="start-card-btn">🎴 Make a card</button>
+      <button id="start-game-btn">🎯 Gesture Rush</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>
     </div>

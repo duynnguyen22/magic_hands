@@ -20,7 +20,7 @@ Plain JavaScript (ES modules) + Vite. No framework.
 | `npm run build` | Production build to `dist/` |
 | `npm run check` | Tests + build. **Must pass before any change is done.** |
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `Esc` (leave card).
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `Esc` (leave the game or card).
 
 ## Architecture
 
@@ -29,12 +29,15 @@ src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
-  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD) and card-preview.css.
+  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css
+                       and game-mode.css (Gesture Rush board, target card, results).
   app/
-    createActionHandler.js  Carries out Actions (spawn, melt, hearts, card…) + sound/toast/sparkles.
+    createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
     CardExport.js           The finished photo: re-letters it on name edits; Share / Download.
+    createGameHooks.js      RushGame hooks: hit pops a short-lived item at the hand, HUD, results, sound.
+    bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
@@ -57,11 +60,15 @@ src/
     paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
     cardText.js          Name sanitising/storage and the card date.
+  game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
+    RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
+    rushScoring.js       Streak multiplier, per-target time limit, points.
+    rushTargets.js       Next target (item gesture, or a rare 🫶 / 🙌 bonus) with an injected rng.
   share/shareCard.js   Web Share API, or download + copy caption.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, CardOverlay, LayoutPicker,
-                       Countdown, CardPreview, CardHud.
+                       Countdown, CardPreview, CardHud, GameHud, GameResults.
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
 ```
@@ -80,9 +87,15 @@ dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + 
       → hooks (createCardHooks): onPlace → items.place (fly to spot) | onReject → items.reject (tumble)
       → card full → celebrating → countdown → capturing → hooks.onCapture → cardFlow.requestCapture()
       → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
+
+Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
+and are dropped during the countdown and results (melt is always dropped).
+      → hooks (createGameHooks): onHit → items.spawn(…, { lifetimeS }) + burst + "+N" | onWrong → shake + boop
+      → 60 s up → results → bestScore.recordScore → GameResults
+G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
 ```
 
-Then every frame: `card.update → snow.update → items.update → bursts.update → hearts.update →
+Then every frame: `card.update → game.update → gameHud.render → snow.update → items.update → bursts.update → hearts.update →
 cursors.update → cardFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
@@ -141,9 +154,10 @@ photo has to be read in the same task.
 1. **Files ≤ 200 lines, functions ≤ 40 lines.** Over that, extract a helper or a module.
 2. **One exported class or one cohesive group of functions per file.** File name = main export
    (`PascalCase.js` for classes, `camelCase.js` otherwise).
-3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | share) → (scene | utils | config)`.
+3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | game | share) → (scene | utils | config)`.
    - `gestures/` and `input/` must not import three.js or `items/`/`effects/`.
    - `card/` imports only `config`, `utils` and itself (pure logic + Canvas 2D, no three.js, no DOM ids).
+   - `game/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
@@ -166,7 +180,8 @@ photo has to be read in the same task.
    inside pure modules; the caller passes `now`.
 10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
     Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
-    Explained exceptions: `card.update(dt)` needs no `t`; `cardFlow.update()` takes no time at all
+    Explained exceptions: `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
+    only draws the game's state (no time of its own); `cardFlow.update()` takes no time at all
     (it only mirrors the card's state into the next-spot hint), and `cardFlow.afterRender()` runs
     after `stage.render()` (see the frame order above).
 11. **Dispose what you create.** When removing a mesh, dispose its geometry and material.
@@ -194,7 +209,8 @@ photo has to be read in the same task.
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `shareCard`, plus `createActionHandler` (card actions, with fakes).
+    `cardText`, `shareCard`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`,
+    plus `createActionHandler` (card and game actions, with fakes).
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.

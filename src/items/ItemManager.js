@@ -41,8 +41,9 @@ export class ItemManager {
    * Spawns an item near a world position. Returns the new object.
    * @param {string} kind  Key in the catalog.
    * @param {import('three').Vector3} at
+   * @param {{ lifetimeS?: number }} [opts]  lifetimeS: melt sooner than usual (game items).
    */
-  spawn(kind, at) {
+  spawn(kind, at, { lifetimeS } = {}) {
     const def = this.#def(kind);
     const motion = this.#motions[def.motion];
     const { SCALE } = this.#config;
@@ -55,6 +56,7 @@ export class ItemManager {
     const obj = this.#create(def, def.motion, {
       x, y, z: randFloat(...DEPTH_RANGE), size: randFloat(...def.size) * SCALE,
     });
+    if (lifetimeS !== undefined) obj.userData.state.lifetimeS = lifetimeS;
     this.#enforceLimit();
     return obj;
   }
@@ -148,7 +150,7 @@ export class ItemManager {
       const obj = this.#items[i];
       const state = obj.userData.state;
       state.age += dt;
-      if (!state.pinned && state.age > this.#config.LIFETIME_S) state.melting = true;
+      if (!state.pinned && state.age > (state.lifetimeS ?? this.#config.LIFETIME_S)) state.melting = true;
 
       const motion = state.melting ? this.#motions.fall : this.#motions[state.motion];
       motion.step(obj, state, dt, t, world);
