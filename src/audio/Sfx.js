@@ -2,6 +2,8 @@ import { pick } from '../utils/math.js';
 
 const ROOT_NOTES = [523.25, 587.33, 659.25, 783.99];
 const NOTE_S = 0.5;
+const BEEP_HZ = 880; // countdown tick pitch
+const CLICK_S = 0.08; // shutter noise length
 
 /**
  * Named sounds, built from the synth primitives below. To add a sound, add a
@@ -17,6 +19,11 @@ const RECIPES = Object.freeze({
     synth.arpeggio([659.25, 783.99, 987.77, 1318.5, 987.77, 1318.5], { wave: 'sine', step: 0.11, gain: 0.14 }),
   melt: (synth) => synth.arpeggio([523, 392, 262], { wave: 'sawtooth', step: 0.12, gain: 0.06, slide: 1 / 3 }),
   wind: (synth) => synth.whoosh(1.5),
+  beep: (synth) => synth.arpeggio([BEEP_HZ], { wave: 'sine', step: 0, gain: 0.18, length: 0.15 }),
+  shutter: (synth) => synth.whoosh(CLICK_S, { from: 3000, to: 1200, peak: 0.4 }),
+  cheer: (synth) =>
+    synth.arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], { wave: 'triangle', step: 0.09, gain: 0.14 }),
+  boop: (synth) => synth.arpeggio([330, 220], { wave: 'sine', step: 0.12, gain: 0.16, length: 0.25 }),
 });
 
 /** Tiny WebAudio synth. Silent until unlock() runs inside a user gesture. */
@@ -51,8 +58,8 @@ export class Sfx {
 
   /* ---- synth primitives, used by RECIPES ---- */
 
-  /** Notes played one after another; `slide` bends each note's pitch by that factor. */
-  arpeggio(freqs, { wave, step, gain, slide = 1 }) {
+  /** Notes played one after another; `slide` bends each note's pitch by that factor; `length` is each note's duration (s). */
+  arpeggio(freqs, { wave, step, gain, slide = 1, length = NOTE_S }) {
     const ctx = this.#ctx;
     freqs.forEach((freq, i) => {
       const t0 = ctx.currentTime + i * step;
@@ -60,18 +67,18 @@ export class Sfx {
       const amp = ctx.createGain();
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, t0);
-      if (slide !== 1) osc.frequency.exponentialRampToValueAtTime(freq * slide, t0 + NOTE_S);
+      if (slide !== 1) osc.frequency.exponentialRampToValueAtTime(freq * slide, t0 + length);
       amp.gain.setValueAtTime(0.0001, t0);
       amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-      amp.gain.exponentialRampToValueAtTime(0.0001, t0 + NOTE_S);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
       osc.connect(amp).connect(ctx.destination);
       osc.start(t0);
-      osc.stop(t0 + NOTE_S + 0.05);
+      osc.stop(t0 + length + 0.05);
     });
   }
 
   /** Filtered noise sweeping up and down: wind. */
-  whoosh(duration) {
+  whoosh(duration, { from = 300, to = 1800, peak = 0.25 } = {}) {
     const ctx = this.#ctx;
     const now = ctx.currentTime;
     const buffer = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate);
@@ -82,12 +89,12 @@ export class Sfx {
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(300, now);
-    filter.frequency.exponentialRampToValueAtTime(1800, now + duration * 0.47);
-    filter.frequency.exponentialRampToValueAtTime(400, now + duration);
+    filter.frequency.setValueAtTime(from, now);
+    filter.frequency.exponentialRampToValueAtTime(to, now + duration * 0.47);
+    filter.frequency.exponentialRampToValueAtTime(from * 4 / 3, now + duration);
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.0001, now);
-    amp.gain.exponentialRampToValueAtTime(0.25, now + duration * 0.2);
+    amp.gain.exponentialRampToValueAtTime(peak, now + duration * 0.2);
     amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     source.connect(filter).connect(amp).connect(ctx.destination);

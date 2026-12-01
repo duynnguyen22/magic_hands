@@ -10,4 +10,12 @@ export const MESSAGES = Object.freeze({
   hearts: ['Love is in the air 💕', 'Aww, I love you too! 💖', 'Heart-warming! 🫶', 'Melting hearts, not snowmen 💗'],
   muted: '🔇 Muted',
   unmuted: '🔊 Sound on',
+  cardPick: 'Pick a card style 🎴',
+  cardWrong: ['Not that one! 🙈', 'No spot for that 😅', 'Try another gesture 👀'],
+  cardDone: 'Card complete! 🎉',
+  smile: 'Smile! 😁',
+  hideMeOn: '🙈 Hidden',
+  hideMeOff: "📷 You're back",
+  noCameraCard: 'No camera, so your card uses the snowy night 🌙',
+  downloaded: 'Saved! Caption copied 📋',
 });

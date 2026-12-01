@@ -1,0 +1,82 @@
+/* Card Mode: countdown number, shutter flash and the preview modal */
+#countdown-number {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: min(40vmin, 320px);
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 6px 0 rgba(193, 18, 31, 0.8), 0 0 40px rgba(0, 0, 0, 0.6);
+}
+#countdown-number.pop { animation: count-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes count-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+#flash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #fff;
+  pointer-events: none;
+}
+#flash.go { animation: flash-fade 0.15s ease-out forwards; }
+@keyframes flash-fade { from { opacity: 1; } to { opacity: 0; } }
+
+#card-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 6, 26, 0.78);
+  backdrop-filter: blur(6px);
+}
+.preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+}
+#card-preview-image {
+  /* leave room for name, buttons and note under the image */
+  max-width: min(100%, 420px);
+  max-height: calc(100vh - 230px);
+  max-height: calc(100dvh - 230px);
+  border-radius: 12px;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
+}
+#card-name {
+  width: min(100%, 320px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  text-align: center;
+}
+.preview-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.preview-actions button {
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.preview-actions button:hover { background: rgba(255, 255, 255, 0.24); }
+.preview-actions #card-share { background: #c1121f; border-color: #ff8a93; }
+.preview-note { margin: 0; font-size: 13px; opacity: 0.75; }
+
+/* author display rules above would beat the hidden attribute, so restate it */
+#countdown-number[hidden],
+#flash[hidden],
+#card-preview[hidden] { display: none; }

@@ -1,3 +1,4 @@
+@import './card-preview.css'; /* Card Mode: countdown, flash, preview modal */
 @import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
 
 * { box-sizing: border-box; }

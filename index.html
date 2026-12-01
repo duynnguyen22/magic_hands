@@ -56,6 +56,25 @@
 
   <div id="toast"></div>
 
+  <!-- Card Mode: countdown number and shutter flash (hidden until used) -->
+  <div id="countdown-number" hidden></div>
+  <div id="flash" hidden></div>
+
+  <!-- Card Mode: finished-card preview -->
+  <div id="card-preview" hidden>
+    <div class="preview-box">
+      <img id="card-preview-image" alt="Your finished card" />
+      <input id="card-name" type="text" maxlength="30" placeholder="Your name (optional)" aria-label="Your name" />
+      <div class="preview-actions">
+        <button id="card-share">Share 📤</button>
+        <button id="card-download">Download 💾</button>
+        <button id="card-retake">Retake 📸</button>
+        <button id="card-new">New card 🎴</button>
+      </div>
+      <p class="preview-note">Saved on your device only 🔒</p>
+    </div>
+  </div>
+
   <!-- Card style chooser (buttons are built by LayoutPicker) -->
   <div id="layout-picker" class="overlay" hidden>
     <div class="card">
