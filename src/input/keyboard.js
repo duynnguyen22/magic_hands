@@ -24,15 +24,26 @@ export function keyToAction(key) {
   return null;
 }
 
+/** Form fields whose typing must not trigger shortcuts (e.g. the card name). */
+const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/** True when the key was typed into a text field or contenteditable element. */
+const isEditable = (el) => Boolean(el && (el.isContentEditable || EDITABLE_TAGS.has(el.tagName)));
+
 /**
  * Sends an Action for every mapped key press. Returns an unbind function.
+ * Ignores keys typed into editable elements, and auto-repeat for everything
+ * except spawns (holding H or C must not toggle over and over).
  * @param {EventTarget} target
  * @param {(action: import('../types.js').Action) => void} onAction
  */
 export function bindKeyboard(target, onAction) {
   const handler = (event) => {
+    if (isEditable(event.target)) return;
     const action = keyToAction(event.key);
-    if (action) onAction(action);
+    if (!action) return;
+    if (event.repeat && action.type !== 'spawn') return;
+    onAction(action);
   };
   target.addEventListener('keydown', handler);
   return () => target.removeEventListener('keydown', handler);

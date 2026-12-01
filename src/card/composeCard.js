@@ -47,13 +47,17 @@ function paintMirroredVideo(ctx, video, view, rect, w, h) {
  * @param {{x:number,y:number,w:number,h:number}} o.rect card rect in CSS px
  * @param {{w:number,h:number,dpr:number}} o.view viewport CSS size and renderer pixel ratio
  * @param {import('./templates.js').CardTemplate} o.template
- * @param {string} o.name already sanitized
- * @param {string} o.date already formatted
+ * @param {string} [o.name] already sanitized
+ * @param {string} [o.date] already formatted
+ * @param {boolean} [o.paintFrame] false leaves the frame off, so it can be re-painted later (see frameCard)
  * @param {{WIDTH:number,HEIGHT:number}} [o.size]
  * @param {(w:number,h:number)=>HTMLCanvasElement} [o.createCanvas]
  * @returns {HTMLCanvasElement}
  */
-export function composeCard({ video, sceneCanvas, rect, view, template, name, date, size = CARD, createCanvas = defaultCreateCanvas }) {
+export function composeCard({
+  video, sceneCanvas, rect, view, template, name = '', date = '', paintFrame = true,
+  size = CARD, createCanvas = defaultCreateCanvas,
+}) {
   const { WIDTH: w, HEIGHT: h } = size;
   const canvas = createCanvas(w, h);
   const ctx = canvas.getContext('2d');
@@ -61,6 +65,23 @@ export function composeCard({ video, sceneCanvas, rect, view, template, name, da
   else paintNight(ctx, w, h);
   const { dpr } = view;
   ctx.drawImage(sceneCanvas, rect.x * dpr, rect.y * dpr, rect.w * dpr, rect.h * dpr, 0, 0, w, h);
-  paintCardFrame(ctx, w, h, template, { name, date, showTitle: true });
+  if (paintFrame) paintCardFrame(ctx, w, h, template, { name, date, showTitle: true });
+  return canvas;
+}
+
+/**
+ * A new canvas: a frameless card (from composeCard with paintFrame: false)
+ * plus the frame, title and name/date ribbon. Used to re-letter the card
+ * when the name changes, without retaking the photo.
+ * @param {HTMLCanvasElement} base
+ * @param {import('./templates.js').CardTemplate} template
+ * @param {{ name?: string, date?: string, createCanvas?: (w:number,h:number)=>HTMLCanvasElement }} [text]
+ * @returns {HTMLCanvasElement}
+ */
+export function frameCard(base, template, { name = '', date = '', createCanvas = defaultCreateCanvas } = {}) {
+  const canvas = createCanvas(base.width, base.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(base, 0, 0);
+  paintCardFrame(ctx, canvas.width, canvas.height, template, { name, date, showTitle: true });
   return canvas;
 }

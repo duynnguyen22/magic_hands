@@ -30,7 +30,14 @@ Open http://localhost:5173, click **Start the magic** and allow the camera.
 | 👎 Thumb down | 🫠 Melt everything |
 
 Hold a gesture to keep the goodies coming. No camera? Press `1`–`7`,
-`0` to melt, `B` for a blizzard, `M` to mute.
+`0` to melt, `B` for a blizzard, `M` to mute, `C` for a card.
+
+## 🎴 Card Mode
+
+Press **Make a card** (or `C`), pick a style, and fill the glowing spots with gestures.
+Card full? Confetti, "Smile! 3‑2‑1", snap: you get a 1080×1350 Christmas card with you in it.
+Add your name, then Share or Download. Camera shy? `H` hides you behind the snowy night.
+The photo never leaves your device unless you share it.
 
 ## Made with
 

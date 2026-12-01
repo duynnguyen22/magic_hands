@@ -1,0 +1,120 @@
+import { MESSAGES } from './messages.js';
+import { pick } from '../utils/math.js';
+
+/** Confetti: this many sparkle bursts spread along the top of the card when it is complete. */
+const CONFETTI_BURSTS = 5;
+/** Confetti bursts sit at this card-space height (just under the title) … */
+const CONFETTI_Y = 0.16;
+/** … spread evenly between these card-space x positions. */
+const CONFETTI_X = Object.freeze([0.1, 0.9]);
+
+/**
+ * Builds the CardMode hooks: how the app reacts to card events (3D items,
+ * overlay, camera background, HUD, sound and toasts). Decides nothing itself;
+ * CardMode says what happened.
+ *
+ * @param {object} deps
+ * @param {import('../scene/Stage.js').Stage} deps.stage
+ * @param {import('../items/ItemManager.js').ItemManager} deps.items
+ * @param {typeof import('../items/catalog.js').ITEM_CATALOG} deps.catalog
+ * @param {import('../effects/ParticleBursts.js').ParticleBursts} deps.bursts
+ * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {import('../audio/Sfx.js').Sfx} deps.sfx
+ * @param {import('../ui/CardOverlay.js').CardOverlay} deps.overlay
+ * @param {import('../ui/Countdown.js').Countdown} deps.countdown
+ * @param {import('../ui/CardPreview.js').CardPreview} deps.preview
+ * @param {import('../ui/CardHud.js').CardHud} deps.hud
+ * @param {import('three').Object3D} deps.backdrop  the snowy night scenery
+ * @param {HTMLVideoElement} deps.bgVideo  full-screen mirrored camera
+ * @param {() => void} deps.requestCapture  take the photo after the next render
+ * @param {() => import('../card/CardMode.js').CardMode} deps.getCard  lazy: CardMode is built with these hooks
+ * @returns {import('../card/CardMode.js').CardHooks}
+ */
+export function createCardHooks(deps) {
+  const { stage, overlay, countdown, sfx, toast } = deps;
+  // Last phase/session announced, so a repeat announcement (Hide me) doesn't replay one-off effects.
+  let lastPhase = 'off';
+  let lastSession = null;
+
+  function onPhase(phase) {
+    const card = deps.getCard();
+    const isNew = phase !== lastPhase || card.session !== lastSession;
+    lastPhase = phase;
+    lastSession = card.session;
+    showView(deps, phase, card.hideMe);
+    if (phase === 'off') {
+      overlay.hide();
+      return;
+    }
+    overlay.show(card.template, stage.cardRect());
+    overlay.setTitleVisible(phase !== 'building');
+    if (!isNew) return;
+    // A fresh (or restarted) card starts empty, free-play leftovers included.
+    if (phase === 'building') deps.items.meltAll();
+    if (phase === 'celebrating') celebrate(deps, card.template);
+    if (phase === 'countdown') toast.show(MESSAGES.smile);
+  }
+
+  return {
+    ...itemHooks(deps),
+    onPhase,
+    onCountdown(n) {
+      countdown.show(n);
+      sfx.play('beep');
+    },
+    onCapture: deps.requestCapture,
+  };
+}
+
+/** Items flying onto the card, tumbling off it, or melting when it is emptied. */
+function itemHooks({ stage, items, catalog, bursts, toast, sfx }) {
+  return {
+    /** `from` is the world point the item came from (see createActionHandler's spawn). */
+    onPlace({ spot, item, from }) {
+      items.place(item, from, () => stage.cardToWorld(spot), spot.size);
+      bursts.spawn(from, catalog[item].color);
+      toast.show(pick(catalog[item].notes));
+      sfx.play('spawn');
+    },
+    onReject({ item, from }) {
+      items.reject(item, from);
+      toast.show(pick(MESSAGES.cardWrong));
+      sfx.play('boop');
+    },
+    onReset() {
+      items.meltAll();
+    },
+  };
+}
+
+/** Camera or snowy backdrop, HUD state, and closing whatever the new phase doesn't use. */
+function showView({ hud, backdrop, bgVideo, countdown, preview }, phase, hideMe) {
+  const isOn = phase !== 'off';
+  hud.setActive(isOn, hideMe);
+  backdrop.visible = hideMe || !isOn;
+  showVideo(bgVideo, isOn && !hideMe);
+  if (phase !== 'countdown') countdown.hide();
+  if (phase !== 'preview') preview.close();
+}
+
+/** Confetti in the template's colours along the top of the card, a cheer and a toast. */
+function celebrate({ stage, bursts, sfx, toast }, template) {
+  const [x0, x1] = CONFETTI_X;
+  const colors = Object.values(template.palette);
+  for (let i = 0; i < CONFETTI_BURSTS; i++) {
+    const x = x0 + ((x1 - x0) * i) / (CONFETTI_BURSTS - 1);
+    bursts.spawn(stage.cardToWorld({ x, y: CONFETTI_Y }), colors[i % colors.length]);
+  }
+  sfx.play('cheer');
+  toast.show(MESSAGES.cardDone);
+}
+
+/** Shows or hides the camera background, making sure it is actually playing when shown. */
+function showVideo(video, visible) {
+  video.hidden = !visible;
+  if (visible && video.srcObject && video.paused) {
+    // Autoplay can be held back while the element was hidden; a refused play()
+    // just leaves the night gradient showing, which Hide me already covers.
+    video.play().catch(() => {});
+  }
+}

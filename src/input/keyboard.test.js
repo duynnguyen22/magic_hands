@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyToAction } from './keyboard.js';
+import { bindKeyboard, keyToAction } from './keyboard.js';
 
 describe('keyToAction', () => {
   it.each([
@@ -26,5 +26,61 @@ describe('keyToAction', () => {
   it('ignores unmapped keys', () => {
     expect(keyToAction('x')).toBeNull();
     expect(keyToAction('Enter')).toBeNull();
+  });
+});
+
+describe('bindKeyboard', () => {
+  /** Dispatches a keydown whose key/repeat/target are faked (own props shadow Event's getters). */
+  function press(target, key, { repeat = false, from = {} } = {}) {
+    const event = new Event('keydown');
+    Object.defineProperties(event, {
+      key: { value: key },
+      repeat: { value: repeat },
+      target: { value: from },
+    });
+    target.dispatchEvent(event);
+  }
+
+  function setup() {
+    const target = new EventTarget();
+    const actions = [];
+    const unbind = bindKeyboard(target, (a) => actions.push(a));
+    return { target, actions, unbind };
+  }
+
+  it('sends the mapped action', () => {
+    const { target, actions } = setup();
+    press(target, 'c');
+    expect(actions).toEqual([{ type: 'cardStart' }]);
+  });
+
+  it.each([
+    ['an input', { tagName: 'INPUT' }],
+    ['a textarea', { tagName: 'TEXTAREA' }],
+    ['a contenteditable', { tagName: 'DIV', isContentEditable: true }],
+  ])('ignores keys typed into %s', (_, from) => {
+    const { target, actions } = setup();
+    ['m', 'c', 'h', '0', '1', 'Escape'].forEach((key) => press(target, key, { from }));
+    expect(actions).toEqual([]);
+  });
+
+  it('ignores auto-repeat for toggles and other non-spawn actions', () => {
+    const { target, actions } = setup();
+    ['h', 'c', 'Escape', 'm', 'b', '0', '7'].forEach((key) => press(target, key, { repeat: true }));
+    expect(actions).toEqual([]);
+  });
+
+  it('keeps spawning while a number key is held', () => {
+    const { target, actions } = setup();
+    press(target, '1');
+    press(target, '1', { repeat: true });
+    expect(actions.map((a) => a.item)).toEqual(['tree', 'tree']);
+  });
+
+  it('stops after unbind', () => {
+    const { target, actions, unbind } = setup();
+    unbind();
+    press(target, 'c');
+    expect(actions).toEqual([]);
   });
 });

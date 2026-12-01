@@ -20,7 +20,7 @@ Plain JavaScript (ES modules) + Vite. No framework.
 | `npm run build` | Production build to `dist/` |
 | `npm run check` | Tests + build. **Must pass before any change is done.** |
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`.
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `Esc` (leave card).
 
 ## Architecture
 
@@ -29,9 +29,12 @@ src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
-  style.css
+  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD) and card-preview.css.
   app/
-    createActionHandler.js  Carries out Actions (spawn, melt, hearts…) + sound/toast/sparkles.
+    createActionHandler.js  Carries out Actions (spawn, melt, hearts, card…) + sound/toast/sparkles.
+    createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
+    createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
+    CardExport.js           The finished photo: re-letters it on name edits; Share / Download.
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
@@ -46,9 +49,19 @@ src/
     motions.js           Movement strategies (fall, pogo, float).
     ItemManager.js       Lifecycle: spawn, step, melt, dispose.
     parts.js             Shared builder helpers (material, mesh, surfaceZ).
+  card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
+    CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview.
+    CardSession.js       Which spots of a layout are filled; the next-spot hint.
+    templates.js         The layouts (Classic, Cozy, Party): spots, palette, frame style. Data only.
+    cardGeometry.js      Card rect, card space → screen px, video crop for the export.
+    paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
+    composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
+    cardText.js          Name sanitising/storage and the card date.
+  share/shareCard.js   Web Share API, or download + copy caption.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
-  ui/                  DOM widgets: Toast, StartScreen, HandOverlay.
+  ui/                  DOM widgets: Toast, StartScreen, HandOverlay, CardOverlay, LayoutPicker,
+                       Countdown, CardPreview, CardHud.
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
 ```
@@ -114,8 +127,12 @@ Then every frame: `snow.update → items.update → bursts.update → hearts.upd
 1. **Files ≤ 200 lines, functions ≤ 40 lines.** Over that, extract a helper or a module.
 2. **One exported class or one cohesive group of functions per file.** File name = main export
    (`PascalCase.js` for classes, `camelCase.js` otherwise).
-3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio) → (scene | utils | config)`.
+3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | share) → (scene | utils | config)`.
    - `gestures/` and `input/` must not import three.js or `items/`/`effects/`.
+   - `card/` imports only `config`, `utils` and itself (pure logic + Canvas 2D, no three.js, no DOM ids).
+   - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
+     → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
+     → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
    - Lower layers never import `main.js` or `app/`.
    - No circular imports.
 4. **No new globals and no module-level mutable state**, except the lazy texture cache in `scene/textures.js`.
@@ -179,6 +196,16 @@ write a pure detector like `heartDetector.js` with tests, and call it from `Gest
 
 **Add an effect**: a class in `effects/` with `update(dt, t)`, constructed in `main.js`, triggered
 from a handler in `createActionHandler.js`.
+
+**Add a card layout (e.g. ❄️ Frosty)**
+1. Add a `template({ id, name, emoji, title, palette, frame, spots })` entry to `card/templates.js`.
+   Spots are card space (0..1, top-left origin) where the item's base lands, in hint order. Keep them
+   on the card and out of `CARD.FACE_ZONE` (`templates.test.js` checks both); bottom-row items stand
+   on y ≈ 0.93–0.95 so they sit just above the name ribbon.
+2. Reuse a frame style (`candy`, `pine`, `confetti`) or add a painter to `card/framePainters.js`
+   (and to the style list in `templates.test.js`).
+3. Nothing else: the picker, overlay and export read the template. Check it in the browser at
+   a landscape and a portrait size, then look at the exported PNG.
 
 **Tune feel**: change `config.js` only.
 

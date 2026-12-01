@@ -47,6 +47,11 @@ export class Stage {
     return new THREE.Vector3((0.5 - p.x) * w, (0.5 - p.y) * h, 0);
   }
 
+  /** Viewport size in CSS px and the renderer's pixel ratio (canvas px per CSS px). */
+  viewport() {
+    return { w: innerWidth, h: innerHeight, dpr: this.renderer.getPixelRatio() };
+  }
+
   /** Card frame rect in CSS px. */
   cardRect() {
     return fitRect(innerWidth, innerHeight);

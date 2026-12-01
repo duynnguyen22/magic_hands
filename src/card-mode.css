@@ -24,6 +24,17 @@
 }
 #start-card-btn:hover { animation: wiggle 0.4s ease-in-out; }
 #start-card-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #0d3d14; }
+#start-card-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
+/* ---------- While a card is open: tuck the free-play HUD away from the card ---------- */
+body.card-mode #legend,
+body.card-mode #gesture-label { display: none; }
+body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
+/* Portrait: the card spans the full width, so any panel would sit on it. Fade it out
+   (not display: none) so the tracker's <video> keeps receiving frames. */
+@media (orientation: portrait) {
+  body.card-mode #cam-wrap { opacity: 0; pointer-events: none; }
+}
 
 /* ---------- Card window: frame canvas, everything outside dimmed ---------- */
 #card-overlay {

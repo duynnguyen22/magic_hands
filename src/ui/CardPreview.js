@@ -20,9 +20,17 @@ export class CardPreview {
    * @param {string} name current name text
    */
   open(canvas, name) {
-    this.#els.image.src = canvas.toDataURL('image/png');
+    this.showCard(canvas);
     this.#els.nameInput.value = name;
     this.#els.root.hidden = false;
+  }
+
+  /**
+   * Swaps the shown card (e.g. after a name edit) without touching the name field.
+   * @param {HTMLCanvasElement} canvas
+   */
+  showCard(canvas) {
+    this.#els.image.src = canvas.toDataURL('image/png');
   }
 
   /** Hides the modal. */

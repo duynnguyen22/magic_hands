@@ -1,16 +1,19 @@
-/** The start overlay: two buttons and a status line. */
+/** The start overlay: start, make-a-card and keyboard buttons, and a status line. */
 export class StartScreen {
   #root;
   #startButton;
+  #cardButton;
   #keyboardButton;
   #status;
 
   /**
-   * @param {{ root: HTMLElement, startButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement }} els
+   * @param {{ root: HTMLElement, startButton: HTMLButtonElement, cardButton: HTMLButtonElement,
+   *   keyboardButton: HTMLButtonElement, status: HTMLElement }} els
    */
-  constructor({ root, startButton, keyboardButton, status }) {
+  constructor({ root, startButton, cardButton, keyboardButton, status }) {
     this.#root = root;
     this.#startButton = startButton;
+    this.#cardButton = cardButton;
     this.#keyboardButton = keyboardButton;
     this.#status = status;
   }
@@ -18,6 +21,11 @@ export class StartScreen {
   /** @param {() => void} handler */
   onStart(handler) {
     this.#startButton.addEventListener('click', handler);
+  }
+
+  /** @param {() => void} handler start the camera, then go straight to Card Mode */
+  onStartCard(handler) {
+    this.#cardButton.addEventListener('click', handler);
   }
 
   /** @param {() => void} handler */
@@ -31,6 +39,7 @@ export class StartScreen {
 
   setBusy(busy) {
     this.#startButton.disabled = busy;
+    this.#cardButton.disabled = busy;
   }
 
   hide() {

@@ -18,4 +18,7 @@ export const MESSAGES = Object.freeze({
   hideMeOff: "📷 You're back",
   noCameraCard: 'No camera, so your card uses the snowy night 🌙',
   downloaded: 'Saved! Caption copied 📋',
+  saveFailed: "Couldn't save the card 😿 Try again?",
+  makeCardButton: '🎴 Make a card',
+  exitCardButton: '✖ Exit card',
 });
