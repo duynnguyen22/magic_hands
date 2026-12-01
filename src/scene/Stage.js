@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cardToScreen, fitRect } from '../card/cardGeometry.js';
 
 const FOV = 50;
 const CAMERA_Z = 12;
@@ -44,6 +45,21 @@ export class Stage {
   toWorld(p) {
     const { w, h } = this.viewSize(0);
     return new THREE.Vector3((0.5 - p.x) * w, (0.5 - p.y) * h, 0);
+  }
+
+  /** Card frame rect in CSS px. */
+  cardRect() {
+    return fitRect(innerWidth, innerHeight);
+  }
+
+  /**
+   * Card-space point (0..1, as seen on screen) → world point on z=0. Not mirrored.
+   * @param {{x:number,y:number}} p
+   */
+  cardToWorld(p) {
+    const px = cardToScreen(p, this.cardRect());
+    const { w, h } = this.viewSize(0);
+    return new THREE.Vector3((px.x / innerWidth - 0.5) * w, (0.5 - px.y / innerHeight) * h, 0);
   }
 
   render() {

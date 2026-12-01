@@ -1,4 +1,4 @@
-import { ITEMS } from '../config.js';
+import { CARD, ITEMS } from '../config.js';
 import { ITEM_CATALOG } from './catalog.js';
 import { MOTIONS } from './motions.js';
 import { clamp, easeOutBack, randFloat } from '../utils/math.js';
@@ -7,6 +7,7 @@ const SPAWN_HOP = 3;          // small upward kick when an item appears
 const SPAWN_MARGIN = 1.2;     // keep spawns this far from the screen edge (× scale)
 const EDGE_MARGIN = 0.8;      // moving items bounce off this margin (× scale)
 const DEPTH_RANGE = [-1.5, 1];
+const SPAWN_DEPTH_Z = 0;      // card items sit on the z = 0 plane the card is mapped to
 const SQUASH_RECOVERY = 3;    // squash fades out at this rate per second
 
 /**
@@ -42,8 +43,7 @@ export class ItemManager {
    * @param {import('three').Vector3} at
    */
   spawn(kind, at) {
-    const def = this.#catalog[kind];
-    if (!def) throw new Error(`Unknown item "${kind}"`);
+    const def = this.#def(kind);
     const motion = this.#motions[def.motion];
     const { SCALE } = this.#config;
 
@@ -52,12 +52,56 @@ export class ItemManager {
     const x = clamp(at.x, -halfWidth + margin, halfWidth - margin);
     const y = Math.max(at.y, this.#stage.groundY + motion.minLift(SCALE));
 
+    const obj = this.#create(def, def.motion, {
+      x, y, z: randFloat(...DEPTH_RANGE), size: randFloat(...def.size) * SCALE,
+    });
+    this.#enforceLimit();
+    return obj;
+  }
+
+  /**
+   * Flies an item from a world point to a card spot and pins it there.
+   * @param {string} kind  Key in the catalog.
+   * @param {import('three').Vector3} from
+   * @param {() => import('three').Vector3} target  Re-read every frame so resizes are followed.
+   * @param {number} sizeFactor  Spot size multiplier on the base item scale.
+   */
+  place(kind, from, target, sizeFactor) {
+    const def = this.#def(kind);
+    const [minSize, maxSize] = def.size;
+    const size = sizeFactor * this.#config.SCALE * ((minSize + maxSize) / 2);
+    const obj = this.#create(def, 'fly', { x: from.x, y: from.y, z: SPAWN_DEPTH_Z, size });
+    Object.assign(obj.userData.state, {
+      pinned: true, from: { x: from.x, y: from.y }, target: () => target(), flight: 0,
+    });
+    return obj;
+  }
+
+  /**
+   * Tosses an item off-screen when the card has no free spot for it.
+   * @param {string} kind  Key in the catalog.
+   * @param {import('three').Vector3} from
+   */
+  reject(kind, from) {
+    const def = this.#def(kind);
+    const size = randFloat(...def.size) * this.#config.SCALE;
+    return this.#create(def, 'tumble', { x: from.x, y: from.y, z: SPAWN_DEPTH_Z, size });
+  }
+
+  #def(kind) {
+    const def = this.#catalog[kind];
+    if (!def) throw new Error(`Unknown item "${kind}"`);
+    return def;
+  }
+
+  /** Builds the mesh and its runtime state for any motion, and adds it to the scene. */
+  #create(def, motionName, { x, y, z, size }) {
     const obj = def.build();
-    obj.position.set(x, y, randFloat(...DEPTH_RANGE));
+    obj.position.set(x, y, z);
     obj.scale.setScalar(0.001);
     /** @type {import('./motions.js').ItemState} */
     const state = {
-      motion: def.motion,
+      motion: motionName,
       age: 0,
       vx: 0,
       vy: SPAWN_HOP,
@@ -67,14 +111,12 @@ export class ItemManager {
       melt: 0,
       melting: false,
       baseY: y,
-      size: randFloat(...def.size) * SCALE,
+      size,
     };
-    motion.init?.(state);
+    this.#motions[motionName].init?.(state);
     obj.userData.state = state;
-
     this.#stage.scene.add(obj);
     this.#items.push(obj);
-    this.#enforceLimit();
     return obj;
   }
 
@@ -99,13 +141,14 @@ export class ItemManager {
       edgeMargin: EDGE_MARGIN * SCALE,
       gravity: GRAVITY,
       wind,
+      flyS: CARD.FLY_S,
     };
 
     for (let i = this.#items.length - 1; i >= 0; i--) {
       const obj = this.#items[i];
       const state = obj.userData.state;
       state.age += dt;
-      if (state.age > this.#config.LIFETIME_S) state.melting = true;
+      if (!state.pinned && state.age > this.#config.LIFETIME_S) state.melting = true;
 
       const motion = state.melting ? this.#motions.fall : this.#motions[state.motion];
       motion.step(obj, state, dt, t, world);
@@ -140,7 +183,7 @@ export class ItemManager {
   }
 
   #enforceLimit() {
-    const alive = this.#alive();
+    const alive = this.#alive().filter((obj) => !obj.userData.state.pinned);
     if (alive.length > this.#config.MAX) alive[0].userData.state.melting = true;
   }
 
