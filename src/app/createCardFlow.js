@@ -53,7 +53,7 @@ export function createCardFlow(deps) {
     requestCapture() {
       isCapturePending = true;
     },
-    /** Per frame, before render: glow + gesture emoji over the next empty spot. */
+    /** Per frame, before render: glow + gesture emoji over the next empty spot. Needs no dt/t (AGENTS.md rule 10). */
     update() {
       showHint(deps);
     },

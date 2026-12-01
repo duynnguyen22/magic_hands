@@ -46,14 +46,14 @@ src/
   items/               Spawnable 3D items.
     catalog.js           Registry: item key → builder, size, motion, notes. Data only.
     builders/*.js        One file per item. Each returns a fresh THREE.Group.
-    motions.js           Movement strategies (fall, pogo, float).
-    ItemManager.js       Lifecycle: spawn, step, melt, dispose.
+    motions.js           Movement strategies (fall, pogo, float, fly to a card spot, tumble off the card).
+    ItemManager.js       Lifecycle: spawn, place (fly to a card spot), reject (tumble off), step, melt, dispose.
     parts.js             Shared builder helpers (material, mesh, surfaceZ).
   card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
     CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview.
     CardSession.js       Which spots of a layout are filled; the next-spot hint.
     templates.js         The layouts (Classic, Cozy, Party): spots, palette, frame style. Data only.
-    cardGeometry.js      Card rect, card space → screen px, video crop for the export.
+    cardGeometry.js      Card rect, card space → screen px, cover-fit camera → screen, export crops.
     paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
     cardText.js          Name sanitising/storage and the card date.
@@ -74,9 +74,18 @@ video → HandTracker.detect() → HandFrame
       → dispatch(action)  (createActionHandler)
       → ItemManager / HeartShower / Snowfall + Toast + Sfx + ParticleBursts
 keyboard → keyToAction() → dispatch(action)     ← same path, same Actions
+
+Card Mode (card.phase !== 'off'): the same Actions take a detour.
+dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + CardSession)
+      → hooks (createCardHooks): onPlace → items.place (fly to spot) | onReject → items.reject (tumble)
+      → card full → celebrating → countdown → capturing → hooks.onCapture → cardFlow.requestCapture()
+      → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
 ```
 
-Then every frame: `snow.update → items.update → bursts.update → hearts.update → cursors.update → stage.render`.
+Then every frame: `card.update → snow.update → items.update → bursts.update → hearts.update →
+cursors.update → cardFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
+right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
+photo has to be read in the same task.
 
 ### Coordinate systems
 
@@ -84,6 +93,11 @@ Then every frame: `snow.update → items.update → bursts.update → hearts.upd
   Inputs and the gesture layer only ever use this.
 - **World**: three.js units. Convert with `stage.toWorld(normPoint)`, which also
   mirrors x (selfie view). Never convert anywhere else.
+  In Card Mode, while the camera fills the screen (`object-fit: cover`), `createCardHooks` calls
+  `stage.setCoverSource(bgVideo)` so `toWorld` maps through `coverToView` (the cropped, mirrored
+  video the player sees); it is cleared (`null`) otherwise, and free play keeps the plain mapping.
+- **Card space**: `0..1` inside the 4:5 card rect, origin top-left, as seen on screen (not mirrored).
+  `stage.cardToWorld(p)` for 3D, `cardToScreen(p, stage.cardRect())` for CSS px.
 
 ## SOLID, applied here
 
@@ -152,6 +166,9 @@ Then every frame: `snow.update → items.update → bursts.update → hearts.upd
    inside pure modules; the caller passes `now`.
 10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
     Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
+    Explained exceptions: `card.update(dt)` needs no `t`; `cardFlow.update()` takes no time at all
+    (it only mirrors the card's state into the next-spot hint), and `cardFlow.afterRender()` runs
+    after `stage.render()` (see the frame order above).
 11. **Dispose what you create.** When removing a mesh, dispose its geometry and material.
     Never dispose shared resources (textures from `scene/textures.js`, `HeartShower`'s shared geometry).
 12. **No allocation-heavy work in hot loops** (snow, bursts): reuse typed arrays; avoid creating
@@ -175,7 +192,9 @@ Then every frame: `snow.update → items.update → bursts.update → hearts.upd
 
 ## Testing rules
 
-20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`, `keyboard`.
+20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`,
+    `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
+    `cardText`, `shareCard`, plus `createActionHandler` (card actions, with fakes).
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
