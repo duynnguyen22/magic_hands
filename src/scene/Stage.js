@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cardToScreen, coverToView, fitRect } from '../card/cardGeometry.js';
 
 const FOV = 50;
 const CAMERA_Z = 12;
@@ -10,6 +11,9 @@ const FOG = { color: 0x0b1026, near: 16, far: 34 };
  * image coordinates and world coordinates. Knows nothing about items or input.
  */
 export class Stage {
+  /** @type {{ videoWidth: number, videoHeight: number } | null} camera shown full-screen behind the scene */
+  #coverSource = null;
+
   /** @param {HTMLCanvasElement} canvas */
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -39,15 +43,57 @@ export class Stage {
 
   /**
    * Camera-image point → world point on the z=0 plane, mirrored like a selfie.
+   * Without a cover source the whole camera image spans the whole view (free play);
+   * with one, the point lands where the full-screen camera actually shows it.
    * @param {import('../types.js').NormPoint} p
    */
   toWorld(p) {
     const { w, h } = this.viewSize(0);
-    return new THREE.Vector3((0.5 - p.x) * w, (0.5 - p.y) * h, 0);
+    const cover = this.#coverLayout();
+    if (!cover) return new THREE.Vector3((0.5 - p.x) * w, (0.5 - p.y) * h, 0);
+    const v = coverToView(p, cover);
+    return new THREE.Vector3((v.x - 0.5) * w, (0.5 - v.y) * h, 0);
+  }
+
+  /**
+   * The camera video shown full-screen (`object-fit: cover`, mirrored) behind the
+   * scene, or null when none is. Its size is read on every toWorld call, so it can
+   * be set before the video has loaded its first frame.
+   * @param {{ videoWidth: number, videoHeight: number } | null} source e.g. the Card Mode background video
+   */
+  setCoverSource(source) {
+    this.#coverSource = source;
+  }
+
+  /** Viewport size in CSS px and the renderer's pixel ratio (canvas px per CSS px). */
+  viewport() {
+    return { w: innerWidth, h: innerHeight, dpr: this.renderer.getPixelRatio() };
+  }
+
+  /** Card frame rect in CSS px. */
+  cardRect() {
+    return fitRect(innerWidth, innerHeight);
+  }
+
+  /**
+   * Card-space point (0..1, as seen on screen) → world point on z=0. Not mirrored.
+   * @param {{x:number,y:number}} p
+   */
+  cardToWorld(p) {
+    const px = cardToScreen(p, this.cardRect());
+    const { w, h } = this.viewSize(0);
+    return new THREE.Vector3((px.x / innerWidth - 0.5) * w, (0.5 - px.y / innerHeight) * h, 0);
   }
 
   render() {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Cover-fit inputs for coverToView, or null to use the plain whole-image mapping. */
+  #coverLayout() {
+    const { videoWidth, videoHeight } = this.#coverSource ?? {};
+    if (!videoWidth || !videoHeight) return null; // no cover video, or no frame yet
+    return { videoW: videoWidth, videoH: videoHeight, viewW: innerWidth, viewH: innerHeight };
   }
 
   #addLights() {

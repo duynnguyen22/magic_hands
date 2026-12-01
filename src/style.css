@@ -1,4 +1,10 @@
+@import './card-preview.css'; /* Card Mode: countdown, flash, preview modal */
+@import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
+
 * { box-sizing: border-box; }
+
+/* Author rules below set display on some ids; keep the hidden attribute authoritative. */
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -15,6 +21,7 @@ body {
 #scene {
   position: fixed;
   inset: 0;
+  z-index: 1;
   width: 100vw;
   height: 100vh;
   display: block;
@@ -31,7 +38,7 @@ body {
 
 #cam {
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9; /* the camera is asked for 1280×720 (CAMERA in config.js) */
   border-radius: 18px;
   overflow: hidden;
   border: 6px solid transparent;
@@ -98,11 +105,14 @@ body {
   position: fixed;
   top: 14%;
   left: 50%;
-  z-index: 15;
+  z-index: 36; /* above the card preview (35) so Share feedback shows; below the flash (40) */
   transform: translateX(-50%);
   font-size: clamp(28px, 5vw, 64px);
   font-weight: 700;
-  white-space: nowrap;
+  /* one line when it fits; longer lines (e.g. the no-camera card note) wrap instead of running off-screen */
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
   text-shadow: 0 4px 0 #b3001b, 0 8px 24px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   opacity: 0;
@@ -118,7 +128,7 @@ body {
 }
 
 /* ---------- Start overlay ---------- */
-#start {
+#start, #layout-picker {
   position: fixed;
   inset: 0;
   z-index: 20;

@@ -17,7 +17,10 @@ export class ParticleBursts {
     this.#scene = scene;
   }
 
-  /** @param {import('three').Vector3} position  @param {number} color */
+  /**
+   * @param {import('three').Vector3} position
+   * @param {number | string} color  hex number or CSS colour string (Card Mode passes template palettes)
+   */
   spawn(position, color) {
     const positions = new Float32Array(PARTICLES * 3);
     const velocities = [];

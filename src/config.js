@@ -48,7 +48,29 @@ export const MEDIAPIPE = Object.freeze({
   MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
 });
 
-export const CAMERA = Object.freeze({ WIDTH: 640, HEIGHT: 480 });
+/**
+ * Camera request (an ideal, not a must: the browser may pick another size).
+ * 1280×720 keeps the card photo sharp (the 1080×1350 export would upscale a 640×480
+ * frame ~3.75×); MediaPipe downsamples internally. Nothing else assumes this size:
+ * the overlay, crop and heart maths all read the video's actual videoWidth/Height.
+ */
+export const CAMERA = Object.freeze({ WIDTH: 1280, HEIGHT: 720 });
 
 /** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
 export const MAX_FRAME_DT = 0.05;
+
+/** Card Mode: the shareable 4:5 Christmas card. */
+export const CARD = Object.freeze({
+  WIDTH: 1080,         // exported image width (px)
+  HEIGHT: 1350,        // exported image height (px)
+  ASPECT: 0.8,         // WIDTH / HEIGHT
+  FLY_S: 0.6,          // seconds items fly into the card frame
+  REPLACE_GRACE_S: 2,  // a kind placed less than this ago isn't scolded when offered again (held pose)
+  CELEBRATE_S: 1.5,    // confetti + title time once the card is full, before the countdown
+  TITLE_DROP_S: 0.5,   // the live title's drop-in animation (must fit inside CELEBRATE_S)
+  COUNTDOWN_FROM: 3,   // countdown start number
+  STEP_S: 1,           // seconds per countdown number
+  // Card-space rectangle (0..1) where the face should sit
+  FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
+  CAPTION: 'Made my Christmas card with my hands 🎄✨ #MagicHands #MerryChristmas',
+});

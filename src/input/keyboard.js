@@ -3,6 +3,9 @@ import { randFloat } from '../utils/math.js';
 /** Number keys → item to spawn. */
 const SPAWN_KEYS = Object.freeze({ 1: 'tree', 2: 'snowman', 3: 'gift', 4: 'candy', 5: 'star', 6: 'hat' });
 
+/** Form fields whose typing must not trigger shortcuts (e.g. the card name). */
+const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
 /** Random spot in the upper-middle of the camera image. */
 const randomSpot = () => ({ x: randFloat(0.15, 0.85), y: randFloat(0.23, 0.5) });
 
@@ -18,18 +21,39 @@ export function keyToAction(key) {
   if (k === '0') return { type: 'melt' };
   if (k === 'b') return { type: 'blizzard' };
   if (k === 'm') return { type: 'toggleMute' };
+  if (k === 'c') return { type: 'cardStart' };
+  if (k === 'escape') return { type: 'cardExit' };
+  if (k === 'h') return { type: 'toggleHideMe' };
   return null;
 }
 
 /**
+ * The key that spawns an item, e.g. to hint keyboard players which key fills the next card spot.
+ * @param {string} item  Catalog item key.
+ * @returns {string | null} KeyboardEvent.key value, or null when no key spawns it.
+ */
+export function keyForItem(item) {
+  const entry = Object.entries(SPAWN_KEYS).find(([, kind]) => kind === item);
+  return entry ? entry[0] : null;
+}
+
+/** True when the key was typed into a text field or contenteditable element. */
+const isEditable = (el) => Boolean(el && (el.isContentEditable || EDITABLE_TAGS.has(el.tagName)));
+
+/**
  * Sends an Action for every mapped key press. Returns an unbind function.
+ * Ignores keys typed into editable elements, and auto-repeat for everything
+ * except spawns (holding H or C must not toggle over and over).
  * @param {EventTarget} target
  * @param {(action: import('../types.js').Action) => void} onAction
  */
 export function bindKeyboard(target, onAction) {
   const handler = (event) => {
+    if (isEditable(event.target)) return;
     const action = keyToAction(event.key);
-    if (action) onAction(action);
+    if (!action) return;
+    if (event.repeat && action.type !== 'spawn') return;
+    onAction(action);
   };
   target.addEventListener('keydown', handler);
   return () => target.removeEventListener('keydown', handler);

@@ -21,8 +21,18 @@ import { bindKeyboard } from './input/keyboard.js';
 import { Toast } from './ui/Toast.js';
 import { StartScreen } from './ui/StartScreen.js';
 import { HandOverlay } from './ui/HandOverlay.js';
+import { CardOverlay } from './ui/CardOverlay.js';
+import { LayoutPicker } from './ui/LayoutPicker.js';
+import { Countdown } from './ui/Countdown.js';
+import { CardPreview } from './ui/CardPreview.js';
+import { CardHud } from './ui/CardHud.js';
 import { Sfx } from './audio/Sfx.js';
+import { CardMode } from './card/CardMode.js';
+import { CARD_TEMPLATES } from './card/templates.js';
 import { createActionHandler } from './app/createActionHandler.js';
+import { createCardHooks } from './app/createCardHooks.js';
+import { createCardFlow } from './app/createCardFlow.js';
+import { CardExport } from './app/CardExport.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -32,6 +42,7 @@ const $ = (id) => document.getElementById(id);
 const dom = {
   canvas: $('scene'),
   video: $('video'),
+  bgVideo: $('bg-video'),
   overlay: $('overlay'),
   cam: $('cam'),
   label: $('gesture-label'),
@@ -39,7 +50,7 @@ const dom = {
 
 /* ---------- Modules ---------- */
 const stage = new Stage(dom.canvas);
-buildEnvironment(stage);
+const backdrop = buildEnvironment(stage);
 
 const snow = new Snowfall(stage.scene);
 const bursts = new ParticleBursts(stage.scene);
@@ -54,36 +65,75 @@ const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
   root: $('start'),
   startButton: $('start-btn'),
+  cardButton: $('start-card-btn'),
   keyboardButton: $('kbd-btn'),
   status: $('status'),
 });
 
+/* ---------- Card Mode ---------- */
+const cardOverlay = new CardOverlay({ root: $('card-overlay'), frameCanvas: $('card-frame'), hint: $('card-hint') });
+const picker = new LayoutPicker($('layout-picker'), CARD_TEMPLATES, { cancelButton: $('layout-cancel') });
+const countdown = new Countdown({ number: $('countdown-number'), flash: $('flash') });
+const preview = new CardPreview({
+  root: $('card-preview'), image: $('card-preview-image'), nameInput: $('card-name'),
+  share: $('card-share'), download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
+});
+const hud = new CardHud({
+  body: document.body, cardButton: $('card-btn'), hideMeButton: $('hideme-btn'),
+  labels: { make: MESSAGES.makeCardButton, exit: MESSAGES.exitCardButton },
+});
+const exporter = new CardExport({ preview, overlay: cardOverlay, toast, getTemplate: () => card.template });
+const card = new CardMode({
+  hasCamera: () => Boolean(dom.bgVideo.srcObject),
+  hooks: createCardHooks({
+    stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, overlay: cardOverlay, countdown, preview, hud,
+    backdrop, bgVideo: dom.bgVideo, requestCapture: () => cardFlow.requestCapture(), getCard: () => card,
+  }),
+});
+const cardFlow = createCardFlow({
+  card, stage, overlay: cardOverlay, picker, preview, exporter, countdown, toast, sfx,
+  bgVideo: dom.bgVideo, fonts: document.fonts,
+});
+
 const dispatch = createActionHandler({
   stage, items, catalog: ITEM_CATALOG, bursts, hearts, snow, toast, sfx, itemScale: ITEMS.SCALE,
+  card, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
 });
+hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'cardExit' }));
+hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));
+window.addEventListener('resize', () => cardFlow.resize());
 
 /** @type {HandTracker | null} */
 let tracker = null;
 
 /* ---------- Start-up ---------- */
-startScreen.onStart(async () => {
+/** Camera + hand model. @returns {Promise<boolean>} false when it failed (the start screen says why) */
+async function startMagic() {
   startScreen.setBusy(true);
   sfx.unlock();
   try {
     startScreen.setStatus(MESSAGES.askingCamera);
-    await startCamera(dom.video);
+    const stream = await startCamera(dom.video);
     dom.cam.classList.add('live');
+    dom.bgVideo.srcObject = stream; // same stream, shown full-screen behind the card
 
     startScreen.setStatus(MESSAGES.loadingModel);
     tracker = await HandTracker.create();
 
     startScreen.hide();
     toast.show(MESSAGES.welcome);
+    return true;
   } catch (err) {
     console.error(err);
     startScreen.setStatus(`😿 ${err.message || err}`);
     startScreen.setBusy(false);
+    return false;
   }
+}
+
+startScreen.onStart(startMagic);
+startScreen.onStartCard(async () => {
+  if (await startMagic()) dispatch({ type: 'cardStart' });
 });
 
 startScreen.onKeyboardOnly(() => {
@@ -103,9 +153,12 @@ function processHands(now) {
   if (!frame) return;
   overlay.draw(frame);
   const result = interpreter.update(frame, now);
-  cursors.set(result.cursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
+  // From card complete until the preview closes, poses must not spawn anything or show up in the photo.
+  const shownCursors = card.showsCursors ? result.cursors : [];
+  cursors.set(shownCursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
   dom.label.textContent = result.label;
-  result.actions.forEach(dispatch);
+  // The layout picker is a dialog: poses made while reading it must not fill the card behind it.
+  if (card.acceptsGestures && !picker.isOpen) result.actions.forEach(dispatch);
 }
 
 function tick() {
@@ -115,11 +168,14 @@ function tick() {
   const now = performance.now();
 
   if (tracker) processHands(now);
+  card.update(dt);
   snow.update(dt, t, now);
   items.update(dt, t, snow.wind);
   bursts.update(dt);
   hearts.update(dt, t);
   cursors.update(t);
+  cardFlow.update();
   stage.render();
+  cardFlow.afterRender(); // same frame as render: the WebGL canvas is still filled
 }
 tick();

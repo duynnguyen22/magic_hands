@@ -23,6 +23,9 @@
  *   | { type: 'hearts', at: NormPoint }
  *   | { type: 'melt' }
  *   | { type: 'blizzard' }
- *   | { type: 'toggleMute' }} Action
+ *   | { type: 'toggleMute' }
+ *   | { type: 'cardStart' }
+ *   | { type: 'cardExit' }
+ *   | { type: 'toggleHideMe' }} Action
  */
 export {};

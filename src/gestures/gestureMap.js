@@ -18,3 +18,13 @@ export const GESTURE_MAP = Object.freeze({
 
 /** The gesture that, shown with both hands, starts a blizzard. */
 export const BLIZZARD_GESTURE = 'Open_Palm';
+
+/**
+ * The gesture emoji that spawns an item, e.g. to hint which pose fills the next card spot.
+ * @param {string} item  Catalog item key.
+ * @returns {string | null} Gesture emoji, or null when no gesture spawns it.
+ */
+export function gestureForItem(item) {
+  const entry = Object.values(GESTURE_MAP).find((g) => g.action.type === 'spawn' && g.action.item === item);
+  return entry ? entry.emoji : null;
+}
