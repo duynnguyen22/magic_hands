@@ -29,9 +29,49 @@ function setup({ phase = 'building', isPickerOpen = false, game = fakeGame() } =
   const hearts = { show: vi.fn(() => ({ clone: () => ({}) })) };
   const bursts = { spawn: vi.fn() };
   const stage = { toWorld: (p) => p };
-  const dispatch = createActionHandler({ card, game, openPicker, closePicker, toast, hearts, bursts, stage });
-  return { card, game, closePicker, openPicker, toast, hearts, dispatch };
+  const decor = { offerItem: vi.fn(() => 'placed'), reset: vi.fn() };
+  const items = { spawn: vi.fn(), meltAll: vi.fn(() => 1) };
+  const sfx = { play: vi.fn() };
+  const dispatch = createActionHandler({
+    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx,
+  });
+  return { card, game, decor, items, closePicker, openPicker, toast, hearts, dispatch };
 }
+
+describe('createActionHandler: free play builds the yard', () => {
+  it('offers a spawn to the yard instead of dropping it', () => {
+    const { decor, items, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'spawn', item: 'tree', at: AT });
+    expect(decor.offerItem).toHaveBeenCalledWith('tree', AT);
+    expect(items.spawn).not.toHaveBeenCalled();
+  });
+
+  it('still fills the card while one is building', () => {
+    const { card, decor, dispatch } = setup({ phase: 'building' });
+    card.offerItem = vi.fn();
+    dispatch({ type: 'spawn', item: 'tree', at: AT });
+    expect(card.offerItem).toHaveBeenCalledWith('tree', AT);
+    expect(decor.offerItem).not.toHaveBeenCalled();
+  });
+
+  it('melt empties the yard and melts the items', () => {
+    const { decor, items, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'melt' });
+    expect(items.meltAll).toHaveBeenCalledTimes(1);
+    expect(decor.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('starting the game or a card empties the yard', () => {
+    const game = setup({ phase: 'off' });
+    game.dispatch({ type: 'gameStart' });
+    expect(game.decor.reset).toHaveBeenCalledTimes(1);
+
+    const card = setup({ phase: 'off' });
+    card.card.acceptsGestures = true;
+    card.dispatch({ type: 'cardStart' });
+    expect(card.decor.reset).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('createActionHandler: cardExit', () => {
   it('leaves the card when no picker is open', () => {

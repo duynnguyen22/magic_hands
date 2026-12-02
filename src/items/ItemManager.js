@@ -70,13 +70,22 @@ export class ItemManager {
    */
   place(kind, from, target, sizeFactor) {
     const def = this.#def(kind);
-    const [minSize, maxSize] = def.size;
-    const size = sizeFactor * this.#config.SCALE * ((minSize + maxSize) / 2);
+    const size = this.worldScale(kind, sizeFactor);
     const obj = this.#create(def, 'fly', { x: from.x, y: from.y, z: SPAWN_DEPTH_Z, size });
     Object.assign(obj.userData.state, {
       pinned: true, from: { x: from.x, y: from.y }, target: () => target(), flight: 0,
     });
     return obj;
+  }
+
+  /**
+   * World scale of a placed item: builder units × this = world units.
+   * @param {string} kind  Key in the catalog.
+   * @param {number} sizeFactor  Spot size multiplier on the base item scale.
+   */
+  worldScale(kind, sizeFactor) {
+    const [minSize, maxSize] = this.#def(kind).size;
+    return sizeFactor * this.#config.SCALE * ((minSize + maxSize) / 2);
   }
 
   /**
