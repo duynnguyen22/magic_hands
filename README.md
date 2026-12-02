@@ -22,8 +22,8 @@ Open http://localhost:5173, click **Start the magic** and allow the camera.
 |---|---|
 | ✋ Open palm | 🎄 Christmas tree with twinkling lights |
 | ✊ Fist | ⛄ Snowman with googly eyes, waving |
-| ✌️ Victory | 🎁 Gift with an elf peeking out |
-| 👍 Thumb up | 🍬 Candy cane that pogo-bounces |
+| ✌️ Victory | 🍬 Candy cane |
+| 👍 Thumb up | 🎁 Gift with an elf peeking out |
 | ☝️ Point up | ⭐ Floating star |
 | 🤟 Love you | 🎅 Santa hat |
 | 🫶 Hand heart | 💖 A shower of hearts |

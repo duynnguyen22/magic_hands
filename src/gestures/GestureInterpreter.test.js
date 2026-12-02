@@ -35,7 +35,7 @@ describe('GestureInterpreter: single hand', () => {
     gi.update(frame(hand('Victory')), 0);
     gi.update(frame(hand('Thumb_Up')), 90);
     expect(gi.update(frame(hand('Thumb_Up')), 150).actions).toEqual([]);
-    expect(gi.update(frame(hand('Thumb_Up')), 190).actions[0]).toMatchObject({ type: 'spawn', item: 'candy' });
+    expect(gi.update(frame(hand('Thumb_Up')), 190).actions[0]).toMatchObject({ type: 'spawn', item: 'gift' });
   });
 
   it('ignores low-confidence gestures', () => {
