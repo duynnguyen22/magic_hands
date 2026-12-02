@@ -70,6 +70,7 @@ describe('createActionHandler: free play builds the yard', () => {
     card.card.acceptsGestures = true;
     card.dispatch({ type: 'cardStart' });
     expect(card.decor.reset).toHaveBeenCalledTimes(1);
+    expect(card.items.meltAll).toHaveBeenCalledTimes(1); // the picker may be cancelled: the stage must match the empty yard
   });
 });
 

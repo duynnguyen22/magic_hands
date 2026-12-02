@@ -22,15 +22,16 @@ const TREE_TIP = 3.6;
 
 /**
  * The eight spots, in hint order (tree first: it is the biggest piece and the star needs it).
+ * The right edge stays clear of the legend; a 1:1 or portrait window squeezes the same order.
  * @type {ReadonlyArray<DecorSpot>}
  */
 export const DECOR_SPOTS = Object.freeze([
-  spot('tree', 'tree', 0.76, { size: 1.0 }),
-  spot('star', 'star', 0.76, { lift: TREE_TIP, size: 0.6, base: 'tree' }),
-  spot('snowman', 'snowman', 0.14, { size: 0.9 }),
-  spot('hat', 'hat', 0.14, { lift: SNOWMAN_HAT_TOP, size: 0.8, base: 'snowman' }),
-  spot('candy-l', 'candy', 0.40, { size: 0.75 }),
-  spot('candy-r', 'candy', 0.50, { size: 0.75 }),
-  spot('gift-l', 'gift', 0.66, { size: 0.7 }),
-  spot('gift-r', 'gift', 0.88, { size: 0.7 }),
+  spot('tree', 'tree', 0.62, { size: 1.0 }),
+  spot('star', 'star', 0.62, { lift: TREE_TIP, size: 0.42, base: 'tree' }),
+  spot('snowman', 'snowman', 0.15, { size: 0.9 }),
+  spot('hat', 'hat', 0.15, { lift: SNOWMAN_HAT_TOP, size: 0.62, base: 'snowman' }),
+  spot('candy-l', 'candy', 0.35, { size: 0.65 }),
+  spot('candy-r', 'candy', 0.43, { size: 0.65 }),
+  spot('gift-l', 'gift', 0.52, { size: 0.65 }),
+  spot('gift-r', 'gift', 0.72, { size: 0.65 }),
 ]);

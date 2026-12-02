@@ -1,4 +1,5 @@
-import { spotLift } from './createDecorHooks.js';
+import { DECOR } from '../config.js';
+import { spotLift, viewFit } from './createDecorHooks.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
 import { keyForItem } from '../input/keyboard.js';
 
@@ -25,7 +26,7 @@ export function createDecorFlow({ decor, spots, stage, items, hint, isFreePlay, 
         hint.set(null);
         return;
       }
-      const lift = spotLift(spot, spots, items);
+      const lift = spotLift(spot, spots, items, viewFit(stage, DECOR));
       const key = hasCamera() ? '' : keyForItem(spot.item) ?? '';
       hint.set(stage.groundToScreen({ x: spot.x, lift }), gestureForItem(spot.item) ?? '', key);
     },

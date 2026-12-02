@@ -108,7 +108,7 @@ function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, now = (
 }
 
 /** Entering, leaving and hiding yourself in Card Mode. */
-function cardHandlers({ card, game, decor, toast, openPicker, closePicker }) {
+function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker }) {
   const exitCard = () => {
     // Esc with the picker open (e.g. C pressed mid-card) only backs out of the picker.
     if (closePicker()) return;
@@ -119,7 +119,12 @@ function cardHandlers({ card, game, decor, toast, openPicker, closePicker }) {
       if (game.isActive) return; // one mode at a time
       // Mid-photo (celebrating → preview) the card is finished; the preview has its own New card.
       if (!card.acceptsGestures) return;
-      decor.reset(); // the yard is free play's; the card starts from an empty stage
+      // The yard is free play's: clear it now, not when a layout is picked, so a cancelled
+      // picker leaves the stage matching the (empty) yard the hint shows.
+      if (card.phase === 'off') {
+        decor.reset();
+        items.meltAll();
+      }
       openPicker();
     },
     cardExit: exitCard,

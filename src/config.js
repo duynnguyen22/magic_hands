@@ -43,6 +43,8 @@ export const DECOR = Object.freeze({
   REPLACE_GRACE_S: 2,   // a kind placed less than this ago isn't scolded when offered again (held pose)
   CONFETTI_BURSTS: 5,   // sparkle bursts across the top when the yard is complete …
   CONFETTI_Y: 0.16,     // … at this screen height (0 = top)
+  DESIGN_ASPECT: 1.6,   // the layout is tuned for this view aspect (w/h) …
+  MIN_FIT: 0.55,        // … narrower windows shrink the pieces, down to this factor
 });
 
 /** Falling snow and blizzards. */
