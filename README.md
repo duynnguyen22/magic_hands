@@ -4,7 +4,8 @@ Wave at your webcam, and Christmas happens.
 
 Hold up a hand gesture and a 3D tree, snowman or gift pops onto the screen,
 bounces into the snow and waves back at you. Make a heart with both hands and
-the screen fills with hearts. Give it a thumbs down and everything melts. 🫠
+the screen fills with hearts. Wipe the air like a frosty window and a blizzard
+blows in. Give it a thumbs down and everything melts. 🫠
 
 ## Try it
 
@@ -29,8 +30,13 @@ Open http://localhost:5173, click **Start the magic** and allow the camera.
 | 👋 Wipe a palm side to side | ❄️ Blizzard |
 | 👎 Thumb down | 🫠 Melt everything |
 
-Hold a gesture to keep the goodies coming. No camera? Press `1`–`7`,
-`0` to melt, `B` for a blizzard, `M` to mute, `C` for a card.
+Hold a gesture to keep the goodies coming.
+
+**Wiping:** sweep an open palm left, right, left, quickly, like clearing a frosty window.
+Each sweep should cross about an eighth of the camera view. A palm held still makes a
+tree instead, and a new blizzard can start every 6 seconds.
+
+No camera? Press `1`–`7`, `0` to melt, `B` for a blizzard, `M` to mute, `C` for a card.
 
 ## 🎴 Card Mode
 
