@@ -53,8 +53,8 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
   display: block;
 }
 
-/* ---------- Next-spot hint: glowing ring + gesture emoji, centred on the spot ---------- */
-#card-hint {
+/* ---------- Next-spot hint (card and yard): glowing ring + gesture emoji, centred on the spot ---------- */
+.spot-hint {
   --size: clamp(52px, 9vmin, 92px);
   position: fixed;
   z-index: 1;
@@ -68,8 +68,8 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
   animation: hint-bob 1.4s ease-in-out infinite;
 }
-#card-hint::before,
-#card-hint::after {
+.spot-hint::before,
+.spot-hint::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -77,15 +77,15 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
   border-radius: 50%;
   border: 3px solid #ffd23f;
 }
-#card-hint::before {
+.spot-hint::before {
   background: radial-gradient(circle, rgba(255, 210, 63, 0.35), rgba(255, 210, 63, 0) 70%);
   box-shadow: 0 0 18px #ffd23f, inset 0 0 14px rgba(255, 210, 63, 0.55);
   animation: hint-breathe 1.4s ease-in-out infinite;
 }
-#card-hint::after { animation: hint-ripple 1.4s ease-out infinite; }
+.spot-hint::after { animation: hint-ripple 1.4s ease-out infinite; }
 
 /* Keyboard players (no camera): the key that fills the spot, as a keycap on the ring */
-#card-hint .hint-key {
+.spot-hint .hint-key {
   position: absolute;
   right: -10px;
   bottom: -8px;
@@ -106,7 +106,7 @@ body.card-mode #cam-wrap { width: clamp(96px, 12vw, 160px); }
   to   { transform: scale(1.6); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #card-hint, #card-hint::before, #card-hint::after { animation: none; }
+  .spot-hint, .spot-hint::before, .spot-hint::after { animation: none; }
 }
 
 /* ---------- HUD buttons (top-right, clear of the camera panel and legend) ---------- */

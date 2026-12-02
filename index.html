@@ -15,10 +15,13 @@
   <!-- Full-screen 3D scene -->
   <canvas id="scene"></canvas>
 
+  <!-- Free play: the next empty spot of the yard scene -->
+  <div id="decor-hint" class="spot-hint" hidden></div>
+
   <!-- Card Mode: the 4:5 card window (frame, title, ribbon) and the next-spot hint -->
   <div id="card-overlay" hidden>
     <canvas id="card-frame"></canvas>
-    <div id="card-hint" hidden></div>
+    <div id="card-hint" class="spot-hint" hidden></div>
   </div>
 
   <!-- Camera view, top-left -->
