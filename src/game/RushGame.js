@@ -123,7 +123,7 @@ export class RushGame {
       this.#enter('results');
       this.#hooks.onEnd?.({ score: this.#score, hits: this.#hits, bestStreak: this.#bestStreak });
     } else if (this.#targetAgeS >= this.#limitS) {
-      // A missed bonus only loses the chance: two-hand moves are hard, don't punish trying.
+      // A missed bonus only loses the chance: bonus moves are hard, don't punish trying.
       if (!this.#target.isBonus) this.#streak = 0;
       this.#hooks.onTimeout?.({ target: this.#target });
       this.#nextTarget();

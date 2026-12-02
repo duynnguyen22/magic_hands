@@ -26,7 +26,7 @@ Open http://localhost:5173, click **Start the magic** and allow the camera.
 | ☝️ Point up | ⭐ Floating star |
 | 🤟 Love you | 🎅 Santa hat |
 | 🫶 Hand heart | 💖 A shower of hearts |
-| 🙌 Two palms | ❄️ Blizzard |
+| 👋 Wipe a palm side to side | ❄️ Blizzard |
 | 👎 Thumb down | 🫠 Melt everything |
 
 Hold a gesture to keep the goodies coming. No camera? Press `1`–`7`,

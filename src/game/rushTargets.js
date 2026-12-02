@@ -2,7 +2,7 @@ import { GAME } from '../config.js';
 
 /**
  * What the player must make next. Item targets name a catalog item; bonus targets are
- * the two-hand moves (hearts, blizzard).
+ * the special moves (hearts, blizzard).
  * @typedef {{ kind: 'item' | 'hearts' | 'blizzard', item: string | null, isBonus: boolean }} RushTarget
  */
 
@@ -12,7 +12,7 @@ const pickWith = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() 
 /**
  * Picks the next target. Never the same item twice in a row. A bonus comes now and then,
  * but not early in the round and never soon after the last one. A blizzard target waits until
- * the two-palm cooldown from the last blizzard is over, so it is always reachable.
+ * the wipe cooldown from the last blizzard is over, so it is always reachable.
  * @param {{ previous: RushTarget | null, elapsedS: number, lastBonusS: number, lastBlizzardS?: number,
  *   rng: () => number }} state  `elapsedS`: seconds into the round; `lastBonusS` / `lastBlizzardS`:
  *   when the last bonus appeared / the last blizzard was made (-Infinity if none).

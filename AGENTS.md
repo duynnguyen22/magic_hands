@@ -41,7 +41,8 @@ src/
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
-    GestureInterpreter.js Pure state machine: hold/repeat timing, blizzard, heart.
+    GestureInterpreter.js Pure state machine: hold/repeat timing, wipe → blizzard, heart.
+    WipeTracker.js       Pure per-hand wipe detector: open palm swept side to side.
     heartDetector.js     Pure geometry for the two-hand heart.
     gestureMap.js        Gesture name → Action. Data only.
     landmarks.js         Named landmark indices.
@@ -63,7 +64,7 @@ src/
   game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
     RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
     rushScoring.js       Streak multiplier, per-target time limit, points.
-    rushTargets.js       Next target (item gesture, or a rare 🫶 / 🙌 bonus) with an injected rng.
+    rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
@@ -171,7 +172,7 @@ photo has to be read in the same task.
    Pure visual geometry inside a builder (radii, offsets) may stay inline.
 6. **Freeze shared tables**: `Object.freeze` for config, catalogs and maps.
 7. **Names say what, units say how much**: `HOLD_MS`, `LIFETIME_S`, `dt` (s), `now` (ms), `t` (s).
-   Booleans read as questions (`isBlizzardPalm`, `melting`).
+   Booleans read as questions (`isPalm`, `melting`).
 8. **Private by default**: use `#private` fields/methods; expose only what callers use.
 
 ### Behaviour
@@ -207,7 +208,7 @@ photo has to be read in the same task.
 
 ## Testing rules
 
-20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`,
+20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`,
     plus `createActionHandler` (card and game actions, with fakes).

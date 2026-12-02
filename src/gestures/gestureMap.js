@@ -16,8 +16,11 @@ export const GESTURE_MAP = Object.freeze({
   Thumb_Down:  { emoji: '👎', result: '🫠', action: { type: 'melt' } },
 });
 
-/** The gesture that, shown with both hands, starts a blizzard. */
-export const BLIZZARD_GESTURE = 'Open_Palm';
+/**
+ * Gestures a hand may show while it wipes 👋 (open palm swept side to side → blizzard).
+ * 'None' is allowed because a fast-moving palm blurs and often loses its label mid-sweep.
+ */
+export const WIPE_GESTURES = Object.freeze(['Open_Palm', 'None']);
 
 /**
  * The gesture emoji that spawns an item, e.g. to hint which pose fills the next card spot.

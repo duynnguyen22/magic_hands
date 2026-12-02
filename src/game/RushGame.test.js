@@ -171,7 +171,7 @@ describe('RushGame blizzard bonus after a stray blizzard', () => {
   it('does not ask for a blizzard the gesture cooldown would block', () => {
     g = new RushGame({ hooks: recordingHooks(), rules: STRAY_RULES, rng: () => 0.99 });
     play(g);
-    expect(g.offerAction({ type: 'blizzard', at: AT })).toBe('ignored'); // stray two palms, cooldown starts
+    expect(g.offerAction({ type: 'blizzard', at: AT })).toBe('ignored'); // stray wipe, cooldown starts
     g.update(2.5);
     hitCurrent(g);
     expect(g.target).toMatchObject({ kind: 'hearts', isBonus: true });

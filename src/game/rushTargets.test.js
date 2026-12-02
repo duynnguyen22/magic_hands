@@ -47,7 +47,7 @@ describe('pickTarget', () => {
     expect(pickTarget({ previous: null, elapsedS: 21, lastBonusS: 13, rng: seq(BONUS, 0) }).kind).toBe('hearts');
   });
 
-  it('gives no blizzard target while the two-palm cooldown from the last blizzard still runs', () => {
+  it('gives no blizzard target while the wipe cooldown from the last blizzard still runs', () => {
     const recent = { previous: null, elapsedS: 30, lastBonusS: -Infinity, lastBlizzardS: 30 - GAME.BLIZZARD_REST_S + 1 };
     expect(pickTarget({ ...recent, rng: seq(BONUS, PICK_BLIZZARD) }).kind).toBe('hearts');
   });

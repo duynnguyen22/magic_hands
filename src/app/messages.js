@@ -27,6 +27,6 @@ export const MESSAGES = Object.freeze({
   gameBonus: 'BONUS ×3',
   gameWrong: ['Oops! Streak lost 🙈', 'Not that one! 😅', 'Wrong gesture 👀'],
   gameTimeout: ['Too slow! ⏰', 'Missed it! 💨'],
-  bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '🙌' }),
-  bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Two open palms' }),
+  bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '👋' }),
+  bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Wipe a palm side to side' }),
 });

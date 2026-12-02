@@ -3,6 +3,7 @@ import { GestureInterpreter } from './GestureInterpreter.js';
 
 const TIMING = { HOLD_MS: 100, REPEAT_MS: 500, MIN_SCORE: 0.6, BLIZZARD_COOLDOWN_MS: 1000 };
 const HEART = { HOLD_MS: 50, GRACE_MS: 200, REPEAT_MS: 1000 };
+const WIPE = { MIN_STROKE: 0.1, STROKE_GAP_MS: 200, STROKES: 3 };
 const PALM = { x: 0.3, y: 0.4 };
 
 const landmarks = (palm = PALM) => Array.from({ length: 21 }, () => ({ ...palm, z: 0 }));
@@ -10,7 +11,7 @@ const hand = (gesture, { key = 'Right', score = 0.9, palm } = {}) => ({ key, ges
 const frame = (...hands) => ({ hands, aspect: 4 / 3 });
 
 function interpreter({ heart = () => false } = {}) {
-  return new GestureInterpreter({ timing: TIMING, heart: HEART, detectHeart: heart });
+  return new GestureInterpreter({ timing: TIMING, heart: HEART, wipe: WIPE, detectHeart: heart });
 }
 
 describe('GestureInterpreter: single hand', () => {
@@ -62,14 +63,37 @@ describe('GestureInterpreter: single hand', () => {
   });
 });
 
-describe('GestureInterpreter: two hands', () => {
-  const twoPalms = () => frame(hand('Open_Palm', { key: 'Left' }), hand('Open_Palm', { key: 'Right' }));
+describe('GestureInterpreter: wipe', () => {
+  const palmAt = (x) => frame(hand('Open_Palm', { palm: { x, y: PALM.y } }));
+  /** Three quick sweeps, one frame every 50 ms from `start`; returns every action. */
+  const wipe = (gi, start) => [0.3, 0.45, 0.3, 0.45].flatMap((x, i) => gi.update(palmAt(x), start + i * 50).actions);
 
-  it('two open palms start a blizzard instead of spawning trees', () => {
+  it('a quick side-to-side palm wipe starts a blizzard instead of a tree', () => {
+    expect(wipe(interpreter(), 0)).toEqual([{ type: 'blizzard' }]);
+  });
+
+  it('cannot start another blizzard within BLIZZARD_COOLDOWN_MS', () => {
     const gi = interpreter();
-    expect(gi.update(twoPalms(), 0).actions).toEqual([{ type: 'blizzard' }]);
-    expect(gi.update(twoPalms(), 200).actions).toEqual([]); // no trees, cooldown active
-    expect(gi.update(twoPalms(), 1001).actions).toEqual([{ type: 'blizzard' }]);
+    wipe(gi, 0);
+    expect(wipe(gi, 200)).toEqual([]);
+    expect(wipe(gi, 1200)).toContainEqual({ type: 'blizzard' });
+  });
+
+  it('shows the wipe in the label while sweeping', () => {
+    const gi = interpreter();
+    gi.update(palmAt(0.3), 0);
+    expect(gi.update(palmAt(0.45), 50).label).toContain('Wipe');
+  });
+});
+
+describe('GestureInterpreter: two hands', () => {
+  it('two still open palms make two trees, not a blizzard', () => {
+    const gi = interpreter();
+    const twoPalms = () => frame(hand('Open_Palm', { key: 'Left' }), hand('Open_Palm', { key: 'Right' }));
+    gi.update(twoPalms(), 0);
+    expect(gi.update(twoPalms(), 100).actions).toEqual([
+      { type: 'spawn', item: 'tree', at: PALM }, { type: 'spawn', item: 'tree', at: PALM },
+    ]);
   });
 
   it('a hand heart fires hearts and suppresses single-hand gestures', () => {

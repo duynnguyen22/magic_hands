@@ -8,7 +8,14 @@ export const GESTURE = Object.freeze({
   HOLD_MS: 350,               // a gesture must be held this long before it fires
   REPEAT_MS: 1400,            // keep holding = keep firing at this pace
   MIN_SCORE: 0.6,             // below this confidence a gesture counts as "None"
-  BLIZZARD_COOLDOWN_MS: 6000, // two open palms can't re-trigger faster than this
+  BLIZZARD_COOLDOWN_MS: 6000, // a wipe can't start another blizzard faster than this
+});
+
+/** One-hand wipe 👋 (open palm swept side to side) → blizzard. Distances are fractions of the image width. */
+export const WIPE = Object.freeze({
+  MIN_STROKE: 0.12,    // a sweep must cover at least this much; also the jitter allowance at the turns
+  STROKE_GAP_MS: 500,  // each sweep must land within this long of the last, so a slow drift isn't a wipe
+  STROKES: 3,          // left-right-left (or right-left-right)
 });
 
 /** Two-hand heart 🫶. Distances are in "hand sizes" (wrist → middle knuckle). */
@@ -82,17 +89,17 @@ export const GAME = Object.freeze({
   COUNTDOWN_FROM: 3,        // 3-2-1 before the round
   STEP_S: 1,                // seconds per countdown number
   ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
-  BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // two-hand bonus targets
+  BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // bonus targets: hand heart, wipe
   BONUS_CHANCE: 0.15,       // chance a new target is a bonus
   BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
   BONUS_GAP_S: 8,           // bonuses at least this far apart
-  // no blizzard target until two palms can fire again (any blizzard, even an ignored one, starts the cooldown)
+  // no blizzard target until a wipe can fire again (any blizzard, even an ignored one, starts the cooldown)
   BLIZZARD_REST_S: GESTURE.BLIZZARD_COOLDOWN_MS / MS_PER_S,
   BONUS_FACTOR: 3,          // bonus targets score this many times more
   LIMIT_START_S: 3,         // time per target at streak 0
   LIMIT_STEP_S: 0.15,       // less time per streak step
   LIMIT_MIN_S: 1.2,         // never less than this
-  BONUS_LIMIT_S: 4,         // two-hand bonus targets always get this long (harder to make)
+  BONUS_LIMIT_S: 4,         // bonus targets always get this long (harder to make)
   BASE_POINTS: 100,         // points per hit
   SPEED_POINTS: 100,        // extra points for an instant hit, scaled by time left
   // [streak reached, multiplier], highest first
