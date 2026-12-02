@@ -39,6 +39,7 @@ import { createActionHandler } from './app/createActionHandler.js';
 import { createCardHooks } from './app/createCardHooks.js';
 import { createDecorHooks } from './app/createDecorHooks.js';
 import { createDecorFlow } from './app/createDecorFlow.js';
+import { DecorPlacement } from './app/DecorPlacement.js';
 import { createCardFlow } from './app/createCardFlow.js';
 import { createGameHooks } from './app/createGameHooks.js';
 import { CardExport } from './app/CardExport.js';
@@ -113,11 +114,12 @@ const game = new RushGame({
 });
 
 /* ---------- Free play: the yard scene ---------- */
+const placement = new DecorPlacement({ stage, catalog: ITEM_CATALOG, spots: DECOR_SPOTS });
 const decor = new DecorScene({
-  hooks: createDecorHooks({ stage, items, catalog: ITEM_CATALOG, spots: DECOR_SPOTS, bursts, toast, sfx }),
+  hooks: createDecorHooks({ items, catalog: ITEM_CATALOG, spots: DECOR_SPOTS, placement, bursts, toast, sfx, stage }),
 });
 const decorFlow = createDecorFlow({
-  decor, spots: DECOR_SPOTS, stage, items, hint: new SpotHint($('decor-hint')),
+  decor, placement, hint: new SpotHint($('decor-hint')),
   isFreePlay: () => card.phase === 'off' && !game.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
 });
 

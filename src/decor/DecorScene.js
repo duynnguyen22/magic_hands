@@ -52,15 +52,14 @@ export class DecorScene {
    * @returns {'placed' | 'rejected' | 'ignored'}
    */
   offerItem(item, from) {
+    // Checked before anything else: the pose that just finished the yard is still being held.
+    if (this.#wasJustPlaced(item)) {
+      this.#placedAtS.set(item, this.#clockS); // each repeat extends the grace, however long the pose is held
+      return 'ignored';
+    }
     if (this.#phase === 'complete') return this.#reject(item, from, 'complete');
     const spot = this.#session.place(item);
-    if (!spot) {
-      if (this.#wasJustPlaced(item)) {
-        this.#placedAtS.set(item, this.#clockS); // each repeat extends the grace, however long the pose is held
-        return 'ignored';
-      }
-      return this.#reject(item, from, this.#session.hasBase(item) ? 'full' : 'base');
-    }
+    if (!spot) return this.#reject(item, from, this.#session.hasBase(item) ? 'full' : 'base');
     this.#placedAtS.set(item, this.#clockS);
     this.#hooks.onPlace?.({ spot, item, from });
     if (this.#session.isComplete) {

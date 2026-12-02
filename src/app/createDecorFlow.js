@@ -1,5 +1,3 @@
-import { DECOR } from '../config.js';
-import { spotLift, viewFit } from './createDecorHooks.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
 import { keyForItem } from '../input/keyboard.js';
 
@@ -9,15 +7,13 @@ import { keyForItem } from '../input/keyboard.js';
  *
  * @param {object} deps
  * @param {import('../decor/DecorScene.js').DecorScene} deps.decor
- * @param {ReadonlyArray<import('../decor/decorLayout.js').DecorSpot>} deps.spots
- * @param {import('../scene/Stage.js').Stage} deps.stage
- * @param {import('../items/ItemManager.js').ItemManager} deps.items
+ * @param {import('./DecorPlacement.js').DecorPlacement} deps.placement  spot → CSS px
  * @param {import('../ui/SpotHint.js').SpotHint} deps.hint
  * @param {() => boolean} deps.isFreePlay  no card and no game on
  * @param {() => boolean} deps.hasCamera   keyboard players also see the key that fills the spot
  * @returns {{ update: () => void }}
  */
-export function createDecorFlow({ decor, spots, stage, items, hint, isFreePlay, hasCamera }) {
+export function createDecorFlow({ decor, placement, hint, isFreePlay, hasCamera }) {
   return {
     /** Per frame, before render: glow + gesture emoji over the next empty spot. Needs no dt/t (AGENTS.md rule 10). */
     update() {
@@ -26,9 +22,8 @@ export function createDecorFlow({ decor, spots, stage, items, hint, isFreePlay, 
         hint.set(null);
         return;
       }
-      const lift = spotLift(spot, spots, items, viewFit(stage, DECOR));
       const key = hasCamera() ? '' : keyForItem(spot.item) ?? '';
-      hint.set(stage.groundToScreen({ x: spot.x, lift }), gestureForItem(spot.item) ?? '', key);
+      hint.set(placement.screen(spot), gestureForItem(spot.item) ?? '', key);
     },
   };
 }

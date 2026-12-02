@@ -81,6 +81,20 @@ describe('DecorScene: complete and reset', () => {
     expect(hooks.onReject).toHaveBeenLastCalledWith({ item: 'tree', from: FROM, reason: 'complete' });
   });
 
+  it('still ignores the held pose that finished the yard', () => {
+    const { decor, hooks } = scene();
+    for (const kind of ALL.slice(0, -1)) {
+      decor.offerItem(kind, FROM);
+      decor.update(2.1);
+    }
+    decor.offerItem('gift', FROM); // completes the yard
+    decor.update(1.4);
+    expect(decor.offerItem('gift', FROM)).toBe('ignored');
+    expect(hooks.onReject).not.toHaveBeenCalled();
+    decor.update(2.1);
+    expect(decor.offerItem('gift', FROM)).toBe('rejected'); // a fresh offer later is a wrong guess again
+  });
+
   it('reset empties the yard and starts building again', () => {
     const { decor, hooks } = scene();
     for (const kind of ALL) {

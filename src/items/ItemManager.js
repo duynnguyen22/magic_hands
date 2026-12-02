@@ -1,6 +1,7 @@
 import { CARD, ITEMS } from '../config.js';
 import { ITEM_CATALOG } from './catalog.js';
 import { MOTIONS } from './motions.js';
+import { worldScale } from './itemScale.js';
 import { clamp, easeOutBack, randFloat } from '../utils/math.js';
 
 const SPAWN_HOP = 3;          // small upward kick when an item appears
@@ -70,22 +71,12 @@ export class ItemManager {
    */
   place(kind, from, target, sizeFactor) {
     const def = this.#def(kind);
-    const size = this.worldScale(kind, sizeFactor);
+    const size = worldScale(def, this.#config.SCALE, sizeFactor);
     const obj = this.#create(def, 'fly', { x: from.x, y: from.y, z: SPAWN_DEPTH_Z, size });
     Object.assign(obj.userData.state, {
       pinned: true, from: { x: from.x, y: from.y }, target: () => target(), flight: 0,
     });
     return obj;
-  }
-
-  /**
-   * World scale of a placed item: builder units × this = world units.
-   * @param {string} kind  Key in the catalog.
-   * @param {number} sizeFactor  Spot size multiplier on the base item scale.
-   */
-  worldScale(kind, sizeFactor) {
-    const [minSize, maxSize] = this.#def(kind).size;
-    return sizeFactor * this.#config.SCALE * ((minSize + maxSize) / 2);
   }
 
   /**

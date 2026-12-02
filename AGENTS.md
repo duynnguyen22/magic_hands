@@ -34,7 +34,9 @@ src/
                        and game-mode.css (Gesture Rush board, target card, results).
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
-    createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound. Spot lifts.
+    createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
+    DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
+                            a stacked spot on its base's placed size.
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
@@ -57,6 +59,7 @@ src/
     motions.js           Movement strategies (fall, pogo, float, fly to a card spot, tumble off the card).
     ItemManager.js       Lifecycle: spawn, place (fly to a card spot), reject (tumble off), step, melt, dispose.
     parts.js             Shared builder helpers (material, mesh, surfaceZ).
+    itemScale.js         worldScale(def, scale, sizeFactor): the fixed size of a placed item.
   decor/               Free play's yard. Pure logic only (imports config, utils, itself).
     decorLayout.js       The spots (screen x, lift above the ground, size, base spot). Data only.
     DecorSession.js      Which spots are filled; a stacked spot opens once its base is filled; the hint.
@@ -128,7 +131,7 @@ photo has to be read in the same task.
   `stage.cardToWorld(p)` for 3D, `cardToScreen(p, stage.cardRect())` for CSS px.
 - **Yard spot**: screen `x` (`0..1`, as seen) plus a `lift` above the snowy ground. `stage.groundToWorld`
   for 3D, `stage.groundToScreen` for CSS px. A stacked spot's `lift` is written in its base item's
-  builder units; `createDecorHooks.spotLift` turns it into world units.
+  builder units; `app/DecorPlacement` turns it into world units.
 
 ## SOLID, applied here
 
@@ -229,7 +232,8 @@ photo has to be read in the same task.
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
-    `DecorScene`, plus `createActionHandler` (yard, card and game actions, with fakes).
+    `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), plus `createActionHandler` (yard, card
+    and game actions, with fakes).
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.

@@ -1,6 +1,6 @@
 import { DECOR } from '../config.js';
 import { MESSAGES } from './messages.js';
-import { clamp, pick } from '../utils/math.js';
+import { pick } from '../utils/math.js';
 
 /** Confetti bursts spread evenly between these screen x positions. */
 const CONFETTI_X = Object.freeze([0.1, 0.9]);
@@ -14,6 +14,7 @@ const CONFETTI_X = Object.freeze([0.1, 0.9]);
  * @param {import('../items/ItemManager.js').ItemManager} deps.items
  * @param {typeof import('../items/catalog.js').ITEM_CATALOG} deps.catalog
  * @param {ReadonlyArray<import('../decor/decorLayout.js').DecorSpot>} deps.spots  the yard layout
+ * @param {import('./DecorPlacement.js').DecorPlacement} deps.placement  spot → world point and size
  * @param {import('../effects/ParticleBursts.js').ParticleBursts} deps.bursts
  * @param {import('../ui/Toast.js').Toast} deps.toast
  * @param {import('../audio/Sfx.js').Sfx} deps.sfx
@@ -21,14 +22,12 @@ const CONFETTI_X = Object.freeze([0.1, 0.9]);
  * @returns {import('../decor/DecorScene.js').DecorHooks}
  */
 export function createDecorHooks(deps) {
-  const { stage, items, catalog, spots, bursts, toast, sfx, config = DECOR } = deps;
-  /** World point of a spot's base, now (re-read every frame so a resize is followed). */
-  const target = (spot) => stage.groundToWorld({ x: spot.x, lift: spotLift(spot, spots, items, viewFit(stage, config)) });
+  const { items, catalog, spots, placement, bursts, toast, sfx, config = DECOR } = deps;
 
   return {
     /** `from` is the world point the item flies from (the hand; see createActionHandler's spawn). */
     onPlace({ spot, item, from }) {
-      items.place(item, from, () => target(spot), spot.size * viewFit(stage, config));
+      items.place(item, from, () => placement.target(spot), placement.size(spot));
       bursts.spawn(from, catalog[item].color);
       toast.show(pick(catalog[item].notes));
       sfx.play('spawn');
@@ -42,34 +41,9 @@ export function createDecorHooks(deps) {
       celebrate(deps, config);
     },
     onReset() {
-      // Nothing to show: melt (the only caller besides mode starts) has its own toast and sound.
+      placement.reset(); // nothing to show: melt and mode starts have their own feedback
     },
   };
-}
-
-/**
- * How much the pieces shrink in a window narrower than the layout was tuned for (1 = none),
- * so a portrait window still fits the whole yard side by side.
- * @param {{ viewSize: (z?: number) => { w: number, h: number } }} stage
- * @param {Pick<typeof DECOR, 'DESIGN_ASPECT' | 'MIN_FIT'>} config
- */
-export function viewFit(stage, config) {
-  const { w, h } = stage.viewSize(0);
-  return clamp(w / h / config.DESIGN_ASPECT, config.MIN_FIT, 1);
-}
-
-/**
- * A spot's lift in world units: 0 on the ground; for a stacked spot, builder units of its
- * base × the base's world scale (so the stack follows the base's spot size).
- * @param {import('../decor/decorLayout.js').DecorSpot} spot
- * @param {ReadonlyArray<import('../decor/decorLayout.js').DecorSpot>} spots
- * @param {{ worldScale: (kind: string, sizeFactor: number) => number }} items
- * @param {number} fit  see viewFit
- */
-export function spotLift(spot, spots, items, fit) {
-  if (!spot.base) return 0;
-  const base = spots.find((s) => s.id === spot.base);
-  return spot.lift * items.worldScale(base.item, base.size * fit);
 }
 
 /** Emoji of the item a stacked kind is waiting for (e.g. the ⛄ under the hat). */
