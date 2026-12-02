@@ -21,6 +21,9 @@ Plain JavaScript (ES modules) + Vite. No framework.
 | `npm run build` | Production build to `dist/` |
 | `npm run check` | Tests + build. **Must pass before any change is done.** |
 
+CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvmrc`; Vitest needs ≥ 22.12)
+for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
+
 No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `Esc` (leave the game or card).
 
 ## Architecture
