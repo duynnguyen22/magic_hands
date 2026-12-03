@@ -146,6 +146,12 @@ describe('createActionHandler: modes never overlap', () => {
     expect(game.start).toHaveBeenCalledTimes(1);
   });
 
+  it('gameStart passes a challenge seed on to the round', () => {
+    const { game, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'gameStart', seed: 77 });
+    expect(game.start).toHaveBeenCalledWith(77);
+  });
+
   it('gameStart closes an open layout picker first', () => {
     const { game, closePicker, dispatch } = setup({ phase: 'off', isPickerOpen: true });
     dispatch({ type: 'gameStart' });

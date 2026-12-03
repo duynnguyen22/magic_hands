@@ -24,7 +24,7 @@ const hitCurrent = (game) => game.offerAction(spawn(game.target.item));
 const otherItem = (game) => RULES.ITEMS.find((i) => i !== game.target.item);
 
 beforeEach(() => {
-  g = new RushGame({ hooks: recordingHooks(), rules: RULES, rng: () => 0.5 });
+  g = new RushGame({ hooks: recordingHooks(), rules: RULES, makeRng: () => () => 0.5 });
 });
 
 describe('RushGame', () => {
@@ -142,7 +142,7 @@ describe('RushGame bonus targets', () => {
   const BONUS_RULES = { ...RULES, ROUND_S: 60, BONUS_CHANCE: 1, BONUS_MIN_START_S: 0, BONUS_GAP_S: 0 };
 
   beforeEach(() => {
-    g = new RushGame({ hooks: recordingHooks(), rules: BONUS_RULES, rng: () => 0 });
+    g = new RushGame({ hooks: recordingHooks(), rules: BONUS_RULES, makeRng: () => () => 0 });
     play(g);
   });
 
@@ -169,11 +169,50 @@ describe('RushGame blizzard bonus after a stray blizzard', () => {
   const STRAY_RULES = { ...RULES, ROUND_S: 60, BONUS_CHANCE: 1, BONUS_MIN_START_S: 2, BONUS_GAP_S: 0 };
 
   it('does not ask for a blizzard the gesture cooldown would block', () => {
-    g = new RushGame({ hooks: recordingHooks(), rules: STRAY_RULES, rng: () => 0.99 });
+    g = new RushGame({ hooks: recordingHooks(), rules: STRAY_RULES, makeRng: () => () => 0.99 });
     play(g);
     expect(g.offerAction({ type: 'blizzard', at: AT })).toBe('ignored'); // stray wipe, cooldown starts
     g.update(2.5);
     hitCurrent(g);
     expect(g.target).toMatchObject({ kind: 'hearts', isBonus: true });
+  });
+});
+
+describe('RushGame seeds: a challenge replays the same targets', () => {
+  const SEEDED_RULES = { ...RULES, ROUND_S: 60 };
+
+  /** Plays a seeded round with the real rng, hitting 8 targets in a row; returns what was asked. */
+  function targetsFor(seed) {
+    const game = new RushGame({ rules: SEEDED_RULES });
+    game.start(seed);
+    game.update(1); game.update(1); game.update(1);
+    const asked = [];
+    for (let i = 0; i < 8; i++) {
+      asked.push(game.target.item);
+      hitCurrent(game);
+    }
+    return asked;
+  }
+
+  it('the same seed asks for the same targets', () => {
+    expect(targetsFor(1234)).toEqual(targetsFor(1234));
+  });
+
+  it('different seeds ask for different targets', () => {
+    expect(targetsFor(1234)).not.toEqual(targetsFor(98765));
+  });
+
+  it('a round without a seed gets a fresh one and reports it at the end', () => {
+    g = new RushGame({ hooks: recordingHooks(), rules: RULES, newSeed: () => 42 });
+    play(g);
+    g.update(RULES.ROUND_S);
+    expect(g.seed).toBe(42);
+    expect(calls.onEnd[0].seed).toBe(42);
+  });
+
+  it('a challenge round keeps the seed it was given', () => {
+    g = new RushGame({ hooks: recordingHooks(), rules: RULES, newSeed: () => 42 });
+    g.start(7);
+    expect(g.seed).toBe(7);
   });
 });
