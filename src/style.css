@@ -1,6 +1,7 @@
 @import './card-preview.css'; /* Card Mode: countdown, flash, preview modal */
 @import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
 @import './game-mode.css'; /* Gesture Rush: board, target card, results */
+@import './challenge.css'; /* Challenge links: start banner, results link, laptop-only screen */
 
 * { box-sizing: border-box; }
 

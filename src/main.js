@@ -28,10 +28,12 @@ import { CardPreview } from './ui/CardPreview.js';
 import { CardHud } from './ui/CardHud.js';
 import { GameHud } from './ui/GameHud.js';
 import { GameResults } from './ui/GameResults.js';
+import { PhoneGate } from './ui/PhoneGate.js';
 import { Sfx } from './audio/Sfx.js';
 import { CardMode } from './card/CardMode.js';
 import { CARD_TEMPLATES } from './card/templates.js';
 import { RushGame } from './game/RushGame.js';
+import { readChallenge } from './game/challenge.js';
 import { DecorScene } from './decor/DecorScene.js';
 import { DECOR_SPOTS } from './decor/decorLayout.js';
 import { SpotHint } from './ui/SpotHint.js';
@@ -42,6 +44,8 @@ import { createDecorFlow } from './app/createDecorFlow.js';
 import { DecorPlacement } from './app/DecorPlacement.js';
 import { createCardFlow } from './app/createCardFlow.js';
 import { createGameHooks } from './app/createGameHooks.js';
+import { createChallengeFlow } from './app/createChallengeFlow.js';
+import { shouldGatePhone } from './app/deviceGate.js';
 import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
 import { MESSAGES } from './app/messages.js';
@@ -75,7 +79,7 @@ const overlay = new HandOverlay(dom.overlay, dom.video);
 const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
   root: $('start'), startButton: $('start-btn'), cardButton: $('start-card-btn'),
-  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'),
+  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
 });
 
 /* ---------- Card Mode ---------- */
@@ -109,8 +113,20 @@ const gameHud = new GameHud({
   labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton },
 });
 const results = new GameResults($('game-results'));
+const challengeFlow = createChallengeFlow({
+  challenge: readChallenge(location.search), pageUrl: location.href, startScreen, results, toast,
+  clipboard: navigator.clipboard,
+  phoneGate: new PhoneGate({
+    root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'), copyButton: $('phone-gate-copy'),
+    emailLink: $('phone-gate-email'), playAnywayButton: $('phone-gate-anyway'),
+  }),
+  gatePhone: shouldGatePhone({ hasFinePointer: matchMedia('(any-pointer: fine)').matches, isOverridden: false }),
+});
 const game = new RushGame({
-  hooks: createGameHooks({ stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results }),
+  hooks: createGameHooks({
+    stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results,
+    describeChallenge: challengeFlow.describe,
+  }),
 });
 
 /* ---------- Free play: the yard scene ---------- */
@@ -126,6 +142,7 @@ const decorFlow = createDecorFlow({
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
+  challengeSeed: challengeFlow.challengeSeed,
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));

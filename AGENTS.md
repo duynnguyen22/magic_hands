@@ -33,8 +33,8 @@ src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
-  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css
-                       and game-mode.css (Gesture Rush board, target card, results).
+  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
+                       game-mode.css (Gesture Rush board, target card, results) and challenge.css.
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
@@ -46,6 +46,8 @@ src/
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
     CardExport.js           The finished photo: re-letters it on name edits; Download.
     createGameHooks.js      RushGame hooks: hit pops a short-lived item at the hand, HUD, results, sound.
+    createChallengeFlow.js  Challenge links: start banner, replay the friend's seed, results link + copy, phone gate.
+    deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
@@ -79,13 +81,15 @@ src/
     RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
+    challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
-                       Countdown, CardPreview, CardHud, GameHud, GameResults.
+                       Countdown, CardPreview, CardHud, GameHud, GameResults, PhoneGate.
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
+  utils/seededRng.js   Repeatable rng (mulberry32): a Rush round's seed replays its targets; card decorations.
 ```
 
 ### Data flow (one frame)
@@ -113,6 +117,9 @@ Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(a
 and are dropped during the countdown and results (melt is always dropped).
       → hooks (createGameHooks): onHit → items.spawn(…, { lifetimeS }) + burst + "+N" | onWrong → shake + boop
       → 60 s up → results → bestScore.recordScore → GameResults
+Each round has a seed (RushGame.start(seed)); the same seed asks for the same targets while hits come at
+the same moments. A page opened from a challenge link (`?c=…`) replays that seed for every round
+(createChallengeFlow.challengeSeed), and the results offer a link to the round just played.
 G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
 ```
 
@@ -235,8 +242,8 @@ photo has to be read in the same task.
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
-    `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), plus `createActionHandler` (yard, card
-    and game actions, with fakes).
+    `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
+    plus `createActionHandler` (yard, card and game actions) and `createChallengeFlow`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
