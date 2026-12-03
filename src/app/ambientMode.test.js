@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAmbientActive, wrapTime } from './ambientMode.js';
+import { createAmbientFlow, isAmbientActive, wrapTime } from './ambientMode.js';
 
 describe('isAmbientActive', () => {
   it('runs the moving sky in free play', () => {
@@ -14,6 +14,29 @@ describe('isAmbientActive', () => {
     for (const cardPhase of ['building', 'celebrating', 'countdown', 'capturing', 'preview']) {
       expect(isAmbientActive({ cardPhase, isGameActive: false })).toBe(false);
     }
+  });
+});
+
+describe('createAmbientFlow', () => {
+  function fakeAmbient() {
+    const calls = [];
+    return { calls, setActive: (a) => calls.push(['setActive', a]), update: (dt, t) => calls.push(['update', dt, t]) };
+  }
+
+  it('runs the sky in free play with a wrapped clock', () => {
+    const ambient = fakeAmbient();
+    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game: { isActive: false }, wrapS: 100 });
+    flow.update(0.016, 250);
+    expect(ambient.calls).toEqual([['setActive', true], ['update', 0.016, 50]]);
+  });
+
+  it('switches it off the moment a round starts', () => {
+    const ambient = fakeAmbient();
+    const game = { isActive: false };
+    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game, wrapS: 100 });
+    game.isActive = true;
+    flow.update(0.016, 1);
+    expect(ambient.calls[0]).toEqual(['setActive', false]);
   });
 });
 

@@ -1,22 +1,50 @@
 import * as THREE from 'three';
+import { BACKDROP } from '../config.js';
 import { getGlowTexture } from './textures.js';
 import { randFloat } from '../utils/math.js';
+import { seededRng } from '../utils/seededRng.js';
+import { buildHills, buildPines } from './hills.js';
+import { heightAt } from './hillProfile.js';
+import { buildCabin } from './cabin.js';
+import { createTwinklePoints } from './twinklePoints.js';
+import { fairyLightPositions, nearestPines } from './fairyLights.js';
+
+const PINE_SEED = 3;          // the same forest every visit
+const STAR_SEED = 1;          // twinkle phases
+const LIGHT_SEED = 2;
+const STAR_SIZE = 0.18;
+const LIGHT_SIZE = 1.2;       // much bigger than stars: at this distance smaller bulbs vanish (checked in the browser)
+const CABIN_LAYER = 2;        // the front hill row: a row behind it can dip out of sight behind this one
+const CABIN_SCREEN_X = 0.84;  // as seen (0..1): right of the tree (0.62), above the legend; nothing of the yard covers it
+const CABIN_SCALE = 1;
+const CABIN_FORWARD = 0.6;    // in front of its hill's pines, so none cut through it
+/** Fairy-light colours: warm white, red, gold, teal. */
+const LIGHT_COLORS = Object.freeze([0xfff1c1, 0xff5a5a, 0xffc83d, 0x5affd2].map((c) => new THREE.Color(c)));
 
 /**
- * Static backdrop: snowy ground, forest silhouettes, stars and the moon.
- * Built once; nothing here animates. Everything sits in one Group so the
- * caller can hide the whole backdrop (Card Mode shows the camera instead).
+ * Static backdrop: snowy ground, layered hills with pines, a warm cabin, fairy lights, stars
+ * and the moon. Everything sits in one Group so the caller can hide the whole backdrop
+ * (Card Mode shows the camera instead). What moves is driven by effects/AmbientSky through
+ * the returned hooks.
  * @param {import('./Stage.js').Stage} stage
- * @returns {THREE.Group} the backdrop, already added to the scene
+ * @returns {{ backdrop: THREE.Group, twinkleTime: { value: number }, chimneyTop: THREE.Vector3 }}
+ *   the backdrop (already added to the scene), the clock shared by stars and fairy lights,
+ *   and the chimney top in backdrop space (where the smoke rises)
  */
 export function buildEnvironment(stage) {
   const backdrop = new THREE.Group();
   backdrop.name = 'backdrop';
+  const twinkleTime = { value: 0 };
   addGround(backdrop, stage.groundY);
-  addForest(backdrop, stage.groundY);
-  addSky(backdrop);
+  const layers = buildHills(backdrop, stage.groundY);
+  const pines = buildPines(backdrop, layers, seededRng(PINE_SEED));
+  const cabin = addCabin(backdrop, layers[CABIN_LAYER], stage);
+  // Only the cabin's own hill row: a nearer row's pine at the same x shows up elsewhere on screen.
+  const neighbours = pines.filter((p) => Math.abs(p.z - layers[CABIN_LAYER].z) <= CABIN_FORWARD);
+  addFairyLights(backdrop, nearestPines(neighbours, cabin.x, BACKDROP.LIT_PINES), twinkleTime);
+  addSky(backdrop, twinkleTime);
   stage.scene.add(backdrop);
-  return backdrop;
+  return { backdrop, twinkleTime, chimneyTop: cabin.chimneyTop };
 }
 
 function addGround(parent, groundY) {
@@ -34,31 +62,41 @@ function addGround(parent, groundY) {
   parent.add(ground);
 }
 
-function addForest(parent, groundY) {
-  const material = new THREE.MeshStandardMaterial({ color: 0x173a52, flatShading: true });
-  const trees = 46;
-  for (let i = 0; i < trees; i++) {
-    const s = randFloat(1, 2.8);
-    const tree = new THREE.Mesh(new THREE.ConeGeometry(0.9 * s, 3 * s, 6), material);
-    tree.position.set(-32 + i * 1.4 + Math.random(), groundY + 1.5 * s - 0.2, randFloat(-15, -10));
-    parent.add(tree);
-  }
+/** The cabin stands on its hill's ridge; returns its x and the chimney top in backdrop space. */
+function addCabin(parent, layer, stage) {
+  const { group, chimneyTop } = buildCabin();
+  const z = layer.z + CABIN_FORWARD;
+  // Placed for the view at load time, like the rest of the backdrop.
+  const x = (CABIN_SCREEN_X - 0.5) * stage.viewSize(z).w;
+  group.position.set(x, layer.baseY + heightAt(layer.profile, x), z);
+  group.scale.setScalar(CABIN_SCALE);
+  group.updateMatrix();
+  parent.add(group);
+  return { x, chimneyTop: chimneyTop.clone().applyMatrix4(group.matrix) };
 }
 
-function addSky(parent) {
-  const glow = getGlowTexture();
+function addFairyLights(parent, pines, time) {
+  const positions = fairyLightPositions(pines, BACKDROP.FAIRY_LIGHTS);
+  const colors = new Float32Array(positions.length);
+  for (let i = 0; i < BACKDROP.FAIRY_LIGHTS; i++) {
+    const c = LIGHT_COLORS[i % LIGHT_COLORS.length];
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  parent.add(createTwinklePoints({ positions, colors, size: LIGHT_SIZE, time, seed: LIGHT_SEED }));
+}
 
-  const count = 500;
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
+function addSky(parent, time) {
+  const positions = new Float32Array(BACKDROP.STARS * 3);
+  for (let i = 0; i < BACKDROP.STARS; i++) {
     positions.set([randFloat(-45, 45), randFloat(1, 24), randFloat(-30, -26)], i * 3);
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  parent.add(new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 0.18, map: glow, transparent: true, depthWrite: false, fog: false,
-  })));
+  const colors = new Float32Array(positions.length).fill(1);
+  parent.add(createTwinklePoints({ positions, colors, size: STAR_SIZE, time, seed: STAR_SEED }));
+  addMoon(parent);
+}
 
+function addMoon(parent) {
+  const glow = getGlowTexture();
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(1.6, 32, 16),
     new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }),

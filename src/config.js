@@ -59,7 +59,7 @@ export const BACKDROP = Object.freeze({
   STARS: 500,
   TWINKLE_SPEED: 1.6,     // rad/s of each twinkling point's brightness wave
   TWINKLE_MIN: 0.35,      // dimmest a twinkling point gets (0..1)
-  AURORA_OPACITY: 0.45,
+  AURORA_OPACITY: 0.65,
   AURORA_SPEED: 0.06,     // how fast the aurora curtains drift sideways
   SHOOTING_MIN_S: 8,      // quiet time between shooting stars: at least …
   SHOOTING_MAX_S: 15,     // … and at most this long
