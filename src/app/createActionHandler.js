@@ -143,12 +143,12 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
 /** Starting and leaving a Gesture Rush round. */
 function gameHandlers({ card, game, decor, closePicker }) {
   return {
-    gameStart() {
+    gameStart({ seed }) {
       if (card.phase !== 'off') return; // one mode at a time
       if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
       closePicker();
       decor.reset();
-      game.start();
+      game.start(seed); // a challenge replays its seed; none means a fresh round
     },
     gameExit() {
       game.exit();

@@ -116,3 +116,10 @@ export const GAME = Object.freeze({
   HELD_GRACE_S: 1.5,        // a repeat of the item just hit is ignored this long (> GESTURE.REPEAT_MS)
   ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
 });
+
+export const CHALLENGE = Object.freeze({
+  PARAM: 'c',               // query parameter: `<score>-<seed in base 36>`
+  NAME_PARAM: 'n',          // query parameter: the challenger's name
+  MAX_SCORE: 100_000,       // a link claiming more is tampered (a real round stays far below)
+  NAME_MAX_CHARS: 24,       // longer names are cut
+});
