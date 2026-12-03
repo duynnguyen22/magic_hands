@@ -79,15 +79,9 @@ export class RushGame {
   start(seed = this.#newSeed()) {
     this.#seed = seed >>> 0;
     this.#rng = this.#makeRng(this.#seed);
-    this.#score = 0;
-    this.#hits = 0;
-    this.#streak = 0;
-    this.#bestStreak = 0;
-    this.#roundS = 0;
-    this.#target = null;
-    this.#limitS = 0;
-    this.#lastBonusS = -Infinity;
-    this.#lastBlizzardS = -Infinity;
+    this.#score = 0; this.#hits = 0; this.#streak = 0; this.#bestStreak = 0;
+    this.#roundS = 0; this.#target = null; this.#limitS = 0;
+    this.#lastBonusS = -Infinity; this.#lastBlizzardS = -Infinity;
     this.#lastHit = { item: null, atS: -Infinity };
     this.#enter('countdown');
     this.#showCount(this.#rules.COUNTDOWN_FROM);
