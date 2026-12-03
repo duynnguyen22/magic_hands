@@ -54,6 +54,27 @@ export const WEATHER = Object.freeze({
   BLIZZARD_BOOST: 6, // snow speed multiplier during a blizzard
 });
 
+/** 🌌 Free play's magic night backdrop. The moving layer runs only in free play (app/ambientMode). */
+export const BACKDROP = Object.freeze({
+  STARS: 500,
+  TWINKLE_SPEED: 1.6,     // rad/s of each twinkling point's brightness wave
+  TWINKLE_MIN: 0.35,      // dimmest a twinkling point gets (0..1)
+  AURORA_OPACITY: 0.45,
+  AURORA_SPEED: 0.06,     // how fast the aurora curtains drift sideways
+  SHOOTING_MIN_S: 8,      // quiet time between shooting stars: at least …
+  SHOOTING_MAX_S: 15,     // … and at most this long
+  SHOOTING_S: 0.9,        // one streak's flight time
+  SMOKE_PUFFS: 6,         // chimney smoke sprites, recycled
+  SMOKE_RISE: 0.5,        // world units/s
+  SMOKE_LIFE_S: 4,        // a puff fades out over this long, then starts again at the chimney
+  FAIRY_LIGHTS: 120,      // lights spread over the lit pines
+  LIT_PINES: 5,           // pines nearest the cabin that wear fairy lights
+  PINES: 40,              // pines on the hills (one instanced mesh)
+  HILL_LAYERS: 3,
+  HILL_WIDTH: 90,         // world units; wider than the widest view at the hills' depth
+  TIME_WRAP_S: 3600,      // shader clock wraps here so float precision never jitters
+});
+
 /** MediaPipe gesture recognizer. */
 export const MEDIAPIPE = Object.freeze({
   // Served from node_modules by the mediapipe-wasm plugin in vite.config.js
