@@ -15,10 +15,13 @@
   <!-- Full-screen 3D scene -->
   <canvas id="scene"></canvas>
 
+  <!-- Free play: the next empty spot of the yard scene -->
+  <div id="decor-hint" class="spot-hint" hidden></div>
+
   <!-- Card Mode: the 4:5 card window (frame, title, ribbon) and the next-spot hint -->
   <div id="card-overlay" hidden>
     <canvas id="card-frame"></canvas>
-    <div id="card-hint" hidden></div>
+    <div id="card-hint" class="spot-hint" hidden></div>
   </div>
 
   <!-- Camera view, top-left -->
@@ -37,8 +40,8 @@
     <ul>
       <li><span>✋</span> Open palm <b>🎄 Tree</b></li>
       <li><span>✊</span> Fist <b>⛄ Snowman</b></li>
-      <li><span>✌️</span> Victory <b>🎁 Gift</b></li>
-      <li><span>👍</span> Thumb up <b>🍬 Candy cane</b></li>
+      <li><span>✌️</span> Victory <b>🍬 Candy cane</b></li>
+      <li><span>👍</span> Thumb up <b>🎁 Gift</b></li>
       <li><span>☝️</span> Point up <b>⭐ Star</b></li>
       <li><span>🤟</span> Love you <b>🎅 Santa hat</b></li>
       <li><span>👎</span> Thumb down <b>🫠 Melt all</b></li>

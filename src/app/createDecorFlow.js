@@ -1,0 +1,29 @@
+import { gestureForItem } from '../gestures/gestureMap.js';
+import { keyForItem } from '../input/keyboard.js';
+
+/**
+ * Free-play wiring that needs the frame loop: the per-frame hint over the yard's next
+ * empty spot. Hidden while a card or the game is on (those own the screen).
+ *
+ * @param {object} deps
+ * @param {import('../decor/DecorScene.js').DecorScene} deps.decor
+ * @param {import('./DecorPlacement.js').DecorPlacement} deps.placement  spot → CSS px
+ * @param {import('../ui/SpotHint.js').SpotHint} deps.hint
+ * @param {() => boolean} deps.isFreePlay  no card and no game on
+ * @param {() => boolean} deps.hasCamera   keyboard players also see the key that fills the spot
+ * @returns {{ update: () => void }}
+ */
+export function createDecorFlow({ decor, placement, hint, isFreePlay, hasCamera }) {
+  return {
+    /** Per frame, before render: glow + gesture emoji over the next empty spot. Needs no dt/t (AGENTS.md rule 10). */
+    update() {
+      const spot = isFreePlay() ? decor.nextSpot : null;
+      if (!spot) {
+        hint.set(null);
+        return;
+      }
+      const key = hasCamera() ? '' : keyForItem(spot.item) ?? '';
+      hint.set(placement.screen(spot), gestureForItem(spot.item) ?? '', key);
+    },
+  };
+}

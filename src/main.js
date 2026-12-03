@@ -32,11 +32,18 @@ import { Sfx } from './audio/Sfx.js';
 import { CardMode } from './card/CardMode.js';
 import { CARD_TEMPLATES } from './card/templates.js';
 import { RushGame } from './game/RushGame.js';
+import { DecorScene } from './decor/DecorScene.js';
+import { DECOR_SPOTS } from './decor/decorLayout.js';
+import { SpotHint } from './ui/SpotHint.js';
 import { createActionHandler } from './app/createActionHandler.js';
 import { createCardHooks } from './app/createCardHooks.js';
+import { createDecorHooks } from './app/createDecorHooks.js';
+import { createDecorFlow } from './app/createDecorFlow.js';
+import { DecorPlacement } from './app/DecorPlacement.js';
 import { createCardFlow } from './app/createCardFlow.js';
 import { createGameHooks } from './app/createGameHooks.js';
 import { CardExport } from './app/CardExport.js';
+import { createStartup } from './app/createStartup.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -106,8 +113,18 @@ const game = new RushGame({
   hooks: createGameHooks({ stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results }),
 });
 
+/* ---------- Free play: the yard scene ---------- */
+const placement = new DecorPlacement({ stage, catalog: ITEM_CATALOG, spots: DECOR_SPOTS });
+const decor = new DecorScene({
+  hooks: createDecorHooks({ items, catalog: ITEM_CATALOG, spots: DECOR_SPOTS, placement, bursts, toast, sfx, stage }),
+});
+const decorFlow = createDecorFlow({
+  decor, placement, hint: new SpotHint($('decor-hint')),
+  isFreePlay: () => card.phase === 'off' && !game.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
+});
+
 const dispatch = createActionHandler({
-  stage, items, catalog: ITEM_CATALOG, bursts, hearts, snow, toast, sfx, itemScale: ITEMS.SCALE,
+  stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
@@ -117,46 +134,9 @@ hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'ca
 hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));
 window.addEventListener('resize', () => cardFlow.resize());
 
-/** @type {HandTracker | null} */
-let tracker = null;
-
 /* ---------- Start-up ---------- */
-/** Camera + hand model. @returns {Promise<boolean>} false when it failed (the start screen says why) */
-async function startMagic() {
-  startScreen.setBusy(true);
-  sfx.unlock();
-  try {
-    startScreen.setStatus(MESSAGES.askingCamera);
-    const stream = await startCamera(dom.video);
-    dom.cam.classList.add('live');
-    dom.bgVideo.srcObject = stream; // same stream, shown full-screen behind the card
-
-    startScreen.setStatus(MESSAGES.loadingModel);
-    tracker = await HandTracker.create();
-
-    startScreen.hide();
-    toast.show(MESSAGES.welcome);
-    return true;
-  } catch (err) {
-    console.error(err);
-    startScreen.setStatus(`😿 ${err.message || err}`);
-    startScreen.setBusy(false);
-    return false;
-  }
-}
-
-startScreen.onStart(startMagic);
-/** Start-screen shortcut: camera and model first, then straight into a mode. */
-const startThen = (type) => async () => {
-  if (await startMagic()) dispatch({ type });
-};
-startScreen.onStartCard(startThen('cardStart'));
-startScreen.onStartGame(startThen('gameStart'));
-
-startScreen.onKeyboardOnly(() => {
-  sfx.unlock();
-  startScreen.hide();
-  toast.show(MESSAGES.keyboardWelcome);
+const startup = createStartup({
+  startScreen, toast, sfx, dom, startCamera, createTracker: () => HandTracker.create(), dispatch,
 });
 
 window.addEventListener('keydown', () => sfx.unlock());
@@ -165,7 +145,7 @@ bindKeyboard(window, dispatch);
 /* ---------- Main loop ---------- */
 const clock = new Clock();
 
-function processHands(now) {
+function processHands(tracker, now) {
   const frame = tracker.detect(dom.video, now);
   if (!frame) return;
   overlay.draw(frame);
@@ -184,7 +164,9 @@ function tick() {
   const t = clock.elapsedTime;
   const now = performance.now();
 
-  if (tracker) processHands(now);
+  const tracker = startup.getTracker();
+  if (tracker) processHands(tracker, now);
+  decor.update(dt);
   card.update(dt);
   game.update(dt);
   if (game.isActive) gameHud.render(game); // reads score/clock/timer bar; no time of its own
@@ -194,6 +176,7 @@ function tick() {
   hearts.update(dt, t);
   cursors.update(t);
   cardFlow.update();
+  decorFlow.update();
   stage.render();
   cardFlow.afterRender(); // same frame as render: the WebGL canvas is still filled
 }

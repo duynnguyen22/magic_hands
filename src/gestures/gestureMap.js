@@ -9,8 +9,8 @@
 export const GESTURE_MAP = Object.freeze({
   Open_Palm:   { emoji: '✋', result: '🎄', action: { type: 'spawn', item: 'tree' } },
   Closed_Fist: { emoji: '✊', result: '⛄', action: { type: 'spawn', item: 'snowman' } },
-  Victory:     { emoji: '✌️', result: '🎁', action: { type: 'spawn', item: 'gift' } },
-  Thumb_Up:    { emoji: '👍', result: '🍬', action: { type: 'spawn', item: 'candy' } },
+  Victory:     { emoji: '✌️', result: '🍬', action: { type: 'spawn', item: 'candy' } },
+  Thumb_Up:    { emoji: '👍', result: '🎁', action: { type: 'spawn', item: 'gift' } },
   Pointing_Up: { emoji: '☝️', result: '⭐', action: { type: 'spawn', item: 'star' } },
   ILoveYou:    { emoji: '🤟', result: '🎅', action: { type: 'spawn', item: 'hat' } },
   Thumb_Down:  { emoji: '👎', result: '🫠', action: { type: 'melt' } },

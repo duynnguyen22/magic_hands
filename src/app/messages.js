@@ -1,7 +1,10 @@
 /** User-facing text that isn't tied to a specific item (item lines live in the catalog). */
 export const MESSAGES = Object.freeze({
-  welcome: 'Ho ho ho! Show me your hands 🙌',
-  keyboardWelcome: 'Press 1–7 for goodies 🎁',
+  welcome: 'Ho ho ho! Build the yard: ✋ for the 🎄',
+  keyboardWelcome: 'Build the yard: press 1 for the 🎄',
+  decorDone: 'Yard complete! 🎉',
+  /** @param {string} emoji the base item still missing */
+  decorNotYet: (emoji) => `Not yet, place the ${emoji} first`,
   askingCamera: '📷 Asking for your camera…',
   loadingModel: '🧝 Waking up the elves (loading hand model)…',
   melt: ['Global warming! 🫠', 'Everything is melting!! 🫠', 'Spring came early… 🌷'],

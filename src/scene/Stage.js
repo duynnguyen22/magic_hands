@@ -85,6 +85,25 @@ export class Stage {
     return new THREE.Vector3((px.x / innerWidth - 0.5) * w, (0.5 - px.y / innerHeight) * h, 0);
   }
 
+  /**
+   * Yard spot → world point on z = 0: screen x (0..1, as seen) and a lift above the ground.
+   * @param {{ x: number, lift: number }} spot lift in world units
+   */
+  groundToWorld({ x, lift }) {
+    const { w } = this.viewSize(0);
+    return new THREE.Vector3((x - 0.5) * w, this.groundY + lift, 0);
+  }
+
+  /**
+   * Yard spot → CSS px, for the hint.
+   * @param {{ x: number, lift: number }} spot lift in world units
+   */
+  groundToScreen({ x, lift }) {
+    const { h } = this.viewSize(0);
+    const y = 0.5 - (this.groundY + lift) / h;
+    return { x: x * innerWidth, y: y * innerHeight };
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }
