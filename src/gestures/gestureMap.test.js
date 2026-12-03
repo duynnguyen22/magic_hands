@@ -6,6 +6,8 @@ describe('gestureForItem', () => {
   it('finds the emoji for every catalog item', () => {
     for (const item of Object.keys(ITEM_CATALOG)) expect(gestureForItem(item)).toMatch(/\p{Emoji}/u);
     expect(gestureForItem('tree')).toBe('✋');
+    expect(gestureForItem('candy')).toBe('✌️'); // two hooked fingers, like the pair of canes
+    expect(gestureForItem('gift')).toBe('👍');
     expect(gestureForItem('nope')).toBeNull();
   });
 });

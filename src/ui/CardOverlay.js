@@ -1,6 +1,7 @@
 import { CARD } from '../config.js';
 import { paintCardFrame } from '../card/paintCardFrame.js';
 import { clamp, easeOutBack } from '../utils/math.js';
+import { SpotHint } from './SpotHint.js';
 
 /** Overlay canvas resolution cap, same as the WebGL stage (sharper costs memory, not looks). */
 const MAX_PIXEL_RATIO = 2;
@@ -20,6 +21,7 @@ const TITLE_DROP_OVERSHOOT = 1.4;
 export class CardOverlay {
   #root;
   #canvas;
+  /** @type {SpotHint} */
   #hint;
   #pixelRatio;
   #fonts;
@@ -28,7 +30,6 @@ export class CardOverlay {
   #showTitle = false;
   #name = '';
   #date = '';
-  #hintLabel = '';
   #animation;
   /** performance.now() when the title drop started, or null when the title is at rest. */
   #dropStartMs = null;
@@ -46,7 +47,7 @@ export class CardOverlay {
   }) {
     this.#root = root;
     this.#canvas = frameCanvas;
-    this.#hint = hint;
+    this.#hint = new SpotHint(hint);
     this.#pixelRatio = pixelRatio;
     this.#fonts = fonts;
     this.#animation = animation;
@@ -118,14 +119,7 @@ export class CardOverlay {
    * @param {string} [key] the key that fills the spot; empty shows no badge
    */
   setHint(screenPoint, emoji = '', key = '') {
-    if (!screenPoint) {
-      this.#hint.hidden = true;
-      return;
-    }
-    this.#setHintLabel(emoji, key);
-    this.#hint.style.left = `${screenPoint.x}px`;
-    this.#hint.style.top = `${screenPoint.y}px`;
-    this.#hint.hidden = false;
+    this.#hint.set(screenPoint, emoji, key);
   }
 
   /**
@@ -136,19 +130,6 @@ export class CardOverlay {
     this.#name = name;
     this.#date = date;
     this.#repaint();
-  }
-
-  /** Called every frame, so the DOM is only touched when the label actually changes. */
-  #setHintLabel(emoji, key) {
-    const label = `${emoji}|${key}`;
-    if (label === this.#hintLabel) return;
-    this.#hintLabel = label;
-    this.#hint.textContent = emoji;
-    if (!key) return;
-    const badge = this.#hint.ownerDocument.createElement('kbd');
-    badge.className = 'hint-key';
-    badge.textContent = key;
-    this.#hint.append(badge);
   }
 
   #repaint() {

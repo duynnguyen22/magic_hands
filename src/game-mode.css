@@ -1,0 +1,140 @@
+/* ---------- Gesture Rush: start button, board, target card, results ---------- */
+#start-game-btn, #game-again {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #3a2600;
+  background: linear-gradient(180deg, #ffd23f, #f0a500);
+  box-shadow: 0 5px 0 #a06c00, 0 10px 24px rgba(255, 210, 63, 0.35);
+  transition: transform 0.1s;
+}
+#start-game-btn:hover, #game-again:hover { animation: wiggle 0.4s ease-in-out; }
+#start-game-btn:active, #game-again:active { transform: translateY(4px); box-shadow: 0 2px 0 #a06c00; }
+#start-game-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
+/* One mode at a time: each mode hides the other's HUD button, and the game hides the legend
+   (the target card already shows the gesture). */
+body.game-mode #legend,
+body.game-mode #card-btn,
+body.card-mode #game-btn { display: none; }
+
+/* Board: stats across the top centre, the target card below them */
+#game-hud {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.game-stats {
+  display: flex;
+  gap: 18px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(10, 15, 40, 0.6);
+  backdrop-filter: blur(6px);
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-streak { opacity: 0.5; transition: opacity 0.2s; }
+#game-streak.hot { opacity: 1; color: #ffb347; }
+
+#game-target {
+  position: relative;
+  min-width: 200px;
+  padding: 14px 26px 18px;
+  border-radius: 22px;
+  text-align: center;
+  background: rgba(10, 15, 40, 0.72);
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+#game-target.bonus {
+  background: linear-gradient(180deg, rgba(120, 80, 0, 0.85), rgba(70, 40, 0, 0.85));
+  border-color: #ffd23f;
+  box-shadow: 0 0 34px rgba(255, 210, 63, 0.6);
+}
+#game-target.bonus #game-target-label { color: #ffd23f; }
+#game-target-label { font-size: 18px; font-weight: 600; opacity: 0.9; }
+#game-target-emoji { display: block; font-size: clamp(56px, 9vw, 96px); line-height: 1.15; }
+#game-target-gesture { font-size: clamp(22px, 3vw, 34px); font-weight: 600; }
+.game-bar {
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.18);
+}
+#game-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e63946, #ffd23f, #2e9e4f);
+  transform-origin: left center;
+}
+#game-target.pop { animation: target-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+#game-target.shake { animation: target-shake 0.4s ease-in-out; }
+@keyframes target-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes target-shake {
+  20%, 60% { transform: translateX(-10px); border-color: #e63946; }
+  40%, 80% { transform: translateX(10px); border-color: #e63946; }
+}
+
+/* "+300" floating up beside the target card */
+#game-pops { position: relative; width: 0; height: 0; }
+.game-pop {
+  position: absolute;
+  left: 0;
+  top: -40px;
+  transform: translateX(-50%);
+  font-size: clamp(28px, 4vw, 48px);
+  font-weight: 700;
+  color: #ffd23f;
+  text-shadow: 0 3px 0 #a06c00, 0 6px 18px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  animation: points-rise 0.9s ease-out forwards;
+}
+@keyframes points-rise {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
+  to   { opacity: 0; transform: translate(-50%, -90px) scale(1); }
+}
+
+/* Results: same dimmed look as the card preview */
+#game-results {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 6, 26, 0.78);
+  backdrop-filter: blur(6px);
+}
+#game-results h2 { margin: 0 0 4px; font-size: 26px; }
+#game-score-final { font-size: clamp(56px, 12vw, 96px); font-weight: 700; color: #ffd23f; line-height: 1.1; }
+#game-new-best { margin: 4px 0 0; font-size: 22px; font-weight: 700; animation: wiggle 0.6s ease-in-out 2; }
+.game-results-stats {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 16px 0 20px;
+}
+.game-results-stats div { display: flex; flex-direction: column; font-size: 14px; opacity: 0.85; }
+.game-results-stats b { font-size: 24px; opacity: 1; }
+
+/* Phones: the stats row would collide with the camera panel and the HUD buttons */
+@media (max-width: 640px) {
+  #game-hud { top: auto; bottom: 16px; flex-direction: column-reverse; }
+}

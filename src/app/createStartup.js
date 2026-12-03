@@ -1,0 +1,60 @@
+import { MESSAGES } from './messages.js';
+
+/**
+ * Start-screen wiring: camera + hand model on Start (or straight into a mode), or
+ * keyboard-only play. The tracker is created here and read by the frame loop.
+ *
+ * @param {object} deps
+ * @param {import('../ui/StartScreen.js').StartScreen} deps.startScreen
+ * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {import('../audio/Sfx.js').Sfx} deps.sfx
+ * @param {{ video: HTMLVideoElement, bgVideo: HTMLVideoElement, cam: HTMLElement }} deps.dom
+ * @param {(video: HTMLVideoElement) => Promise<MediaStream>} deps.startCamera
+ * @param {() => Promise<import('../gestures/HandTracker.js').HandTracker>} deps.createTracker
+ * @param {(action: import('../types.js').Action) => void} deps.dispatch
+ * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null }}
+ */
+export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch }) {
+  /** @type {import('../gestures/HandTracker.js').HandTracker | null} */
+  let tracker = null;
+
+  /** Camera + hand model. @returns {Promise<boolean>} false when it failed (the start screen says why) */
+  async function startMagic() {
+    startScreen.setBusy(true);
+    sfx.unlock();
+    try {
+      startScreen.setStatus(MESSAGES.askingCamera);
+      const stream = await startCamera(dom.video);
+      dom.cam.classList.add('live');
+      dom.bgVideo.srcObject = stream; // same stream, shown full-screen behind the card
+
+      startScreen.setStatus(MESSAGES.loadingModel);
+      tracker = await createTracker();
+
+      startScreen.hide();
+      toast.show(MESSAGES.welcome);
+      return true;
+    } catch (err) {
+      console.error(err);
+      startScreen.setStatus(`😿 ${err.message || err}`);
+      startScreen.setBusy(false);
+      return false;
+    }
+  }
+
+  /** Start-screen shortcut: camera and model first, then straight into a mode. */
+  const startThen = (type) => async () => {
+    if (await startMagic()) dispatch({ type });
+  };
+
+  startScreen.onStart(startMagic);
+  startScreen.onStartCard(startThen('cardStart'));
+  startScreen.onStartGame(startThen('gameStart'));
+  startScreen.onKeyboardOnly(() => {
+    sfx.unlock();
+    startScreen.hide();
+    toast.show(MESSAGES.keyboardWelcome);
+  });
+
+  return { getTracker: () => tracker };
+}

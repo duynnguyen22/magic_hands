@@ -73,7 +73,7 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
 .preview-actions button:hover { background: rgba(255, 255, 255, 0.24); }
-.preview-actions #card-share { background: #c1121f; border-color: #ff8a93; }
+.preview-actions #card-download { background: #c1121f; border-color: #ff8a93; }
 .preview-note { margin: 0; font-size: 13px; opacity: 0.75; }
 
 /* author display rules above would beat the hidden attribute, so restate it */

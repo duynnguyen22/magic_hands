@@ -11,6 +11,7 @@ import { randFloat } from '../utils/math.js';
  * @property {number} rotY    @property {number} melt   @property {boolean} melting
  * @property {number} baseY   @property {number} size
  * @property {boolean} [pinned]  Held on a card spot: skips the lifetime melt.
+ * @property {number} [lifetimeS]  Overrides the usual lifetime (short-lived game items).
  * @property {{x:number,y:number}} [from]  Fly start (world).
  * @property {() => {x:number,y:number}} [target]  Fly destination (world), re-read each frame.
  * @property {number} [flight]  Seconds spent flying.

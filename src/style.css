@@ -1,5 +1,6 @@
 @import './card-preview.css'; /* Card Mode: countdown, flash, preview modal */
 @import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
+@import './game-mode.css'; /* Gesture Rush: board, target card, results */
 
 * { box-sizing: border-box; }
 
@@ -105,7 +106,7 @@ body {
   position: fixed;
   top: 14%;
   left: 50%;
-  z-index: 36; /* above the card preview (35) so Share feedback shows; below the flash (40) */
+  z-index: 36; /* above the card preview (35) so save feedback shows; below the flash (40) */
   transform: translateX(-50%);
   font-size: clamp(28px, 5vw, 64px);
   font-weight: 700;

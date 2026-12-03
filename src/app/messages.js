@@ -1,7 +1,10 @@
 /** User-facing text that isn't tied to a specific item (item lines live in the catalog). */
 export const MESSAGES = Object.freeze({
-  welcome: 'Ho ho ho! Show me your hands 🙌',
-  keyboardWelcome: 'Press 1–7 for goodies 🎁',
+  welcome: 'Ho ho ho! Build the yard: ✋ for the 🎄',
+  keyboardWelcome: 'Build the yard: press 1 for the 🎄',
+  decorDone: 'Yard complete! 🎉',
+  /** @param {string} emoji the base item still missing */
+  decorNotYet: (emoji) => `Not yet, place the ${emoji} first`,
   askingCamera: '📷 Asking for your camera…',
   loadingModel: '🧝 Waking up the elves (loading hand model)…',
   melt: ['Global warming! 🫠', 'Everything is melting!! 🫠', 'Spring came early… 🌷'],
@@ -17,9 +20,16 @@ export const MESSAGES = Object.freeze({
   hideMeOn: '🙈 Hidden',
   hideMeOff: "📷 You're back",
   noCameraCard: 'No camera, so your card uses the snowy night 🌙',
-  downloaded: 'Saved! Caption copied 📋',
-  downloadedNoCaption: 'Saved! 📥',
   saveFailed: "Couldn't save the card 😿 Try again?",
   makeCardButton: '🎴 Make a card',
   exitCardButton: '✖ Exit card',
+  playGameButton: '🎯 Play Rush',
+  exitGameButton: '✖ Exit game',
+  gameGo: 'Go! 🎯',
+  gameMake: 'Make a',
+  gameBonus: 'BONUS ×3',
+  gameWrong: ['Oops! Streak lost 🙈', 'Not that one! 😅', 'Wrong gesture 👀'],
+  gameTimeout: ['Too slow! ⏰', 'Missed it! 💨'],
+  bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '👋' }),
+  bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Wipe a palm side to side' }),
 });

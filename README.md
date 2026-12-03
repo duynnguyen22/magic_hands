@@ -2,9 +2,12 @@
 
 Wave at your webcam, and Christmas happens.
 
-Hold up a hand gesture and a 3D tree, snowman or gift pops onto the screen,
-bounces into the snow and waves back at you. Make a heart with both hands and
-the screen fills with hearts. Give it a thumbs down and everything melts. 🫠
+Hold up a hand gesture and a 3D tree, snowman or gift flies into its place in a
+snowy front yard: a glowing ring shows which piece is wanted next, the star
+lands on the tree, the Santa hat on the snowman, and when the last gift is down
+the yard celebrates. Make a heart with both hands and the screen fills with
+hearts. Wipe the air like a frosty window and a blizzard blows in. Give it a
+thumbs down and everything melts, so you can build it again. 🫠
 
 ## Try it
 
@@ -21,23 +24,28 @@ Open http://localhost:5173, click **Start the magic** and allow the camera.
 |---|---|
 | ✋ Open palm | 🎄 Christmas tree with twinkling lights |
 | ✊ Fist | ⛄ Snowman with googly eyes, waving |
-| ✌️ Victory | 🎁 Gift with an elf peeking out |
-| 👍 Thumb up | 🍬 Candy cane that pogo-bounces |
+| ✌️ Victory | 🍬 Candy cane |
+| 👍 Thumb up | 🎁 Gift with an elf peeking out |
 | ☝️ Point up | ⭐ Floating star |
 | 🤟 Love you | 🎅 Santa hat |
 | 🫶 Hand heart | 💖 A shower of hearts |
-| 🙌 Two palms | ❄️ Blizzard |
+| 👋 Wipe a palm side to side | ❄️ Blizzard |
 | 👎 Thumb down | 🫠 Melt everything |
 
-Hold a gesture to keep the goodies coming. No camera? Press `1`–`7`,
-`0` to melt, `B` for a blizzard, `M` to mute, `C` for a card.
+Each piece has its own spot (two candy canes, two gifts); a piece with no spot left tumbles off.
+
+**Wiping:** sweep an open palm left, right, left, quickly, like clearing a frosty window.
+Each sweep should cross about an eighth of the camera view. A palm held still makes a
+tree instead, and a new blizzard can start every 6 seconds.
+
+No camera? Press `1`–`7`, `0` to melt, `B` for a blizzard, `M` to mute, `C` for a card.
 
 ## 🎴 Card Mode
 
 Press **Make a card** (or `C`), pick a style, and fill the glowing spots with gestures.
 Card full? Confetti, "Smile! 3‑2‑1", snap: you get a 1080×1350 Christmas card with you in it.
-Add your name, then Share or Download. Camera shy? `H` hides you behind the snowy night.
-The photo never leaves your device unless you share it.
+Add your name, then Download. Camera shy? `H` hides you behind the snowy night.
+The photo never leaves your device.
 
 ## Made with
 

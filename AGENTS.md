@@ -6,7 +6,8 @@ editing. The rules here are requirements, not suggestions.
 ## What this is
 
 A browser toy: the webcam watches your hands (MediaPipe Gesture Recognizer),
-and gestures spawn Christmas items in a full-screen three.js scene.
+and gestures build a Christmas yard scene in a full-screen three.js scene: each
+gesture flies its item to that item's own spot until the yard is complete.
 Plain JavaScript (ES modules) + Vite. No framework.
 
 ## Commands
@@ -20,7 +21,10 @@ Plain JavaScript (ES modules) + Vite. No framework.
 | `npm run build` | Production build to `dist/` |
 | `npm run check` | Tests + build. **Must pass before any change is done.** |
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `Esc` (leave card).
+CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvmrc`; Vitest needs ≥ 22.12)
+for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
+
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `Esc` (leave the game or card).
 
 ## Architecture
 
@@ -29,16 +33,25 @@ src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
-  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD) and card-preview.css.
+  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css
+                       and game-mode.css (Gesture Rush board, target card, results).
   app/
-    createActionHandler.js  Carries out Actions (spawn, melt, hearts, card…) + sound/toast/sparkles.
+    createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
+    createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
+    DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
+                            a stacked spot on its base's placed size.
+    createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
+    createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
-    CardExport.js           The finished photo: re-letters it on name edits; Share / Download.
+    CardExport.js           The finished photo: re-letters it on name edits; Download.
+    createGameHooks.js      RushGame hooks: hit pops a short-lived item at the hand, HUD, results, sound.
+    bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
-    GestureInterpreter.js Pure state machine: hold/repeat timing, blizzard, heart.
+    GestureInterpreter.js Pure state machine: hold/repeat timing, wipe → blizzard, heart.
+    WipeTracker.js       Pure per-hand wipe detector: open palm swept side to side.
     heartDetector.js     Pure geometry for the two-hand heart.
     gestureMap.js        Gesture name → Action. Data only.
     landmarks.js         Named landmark indices.
@@ -49,6 +62,11 @@ src/
     motions.js           Movement strategies (fall, pogo, float, fly to a card spot, tumble off the card).
     ItemManager.js       Lifecycle: spawn, place (fly to a card spot), reject (tumble off), step, melt, dispose.
     parts.js             Shared builder helpers (material, mesh, surfaceZ).
+    itemScale.js         worldScale(def, scale, sizeFactor): the fixed size of a placed item.
+  decor/               Free play's yard. Pure logic only (imports config, utils, itself).
+    decorLayout.js       The spots (screen x, lift above the ground, size, base spot). Data only.
+    DecorSession.js      Which spots are filled; a stacked spot opens once its base is filled; the hint.
+    DecorScene.js        Phase machine: building → complete; offerItem → placed | rejected | ignored.
   card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
     CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview.
     CardSession.js       Which spots of a layout are filled; the next-spot hint.
@@ -57,11 +75,15 @@ src/
     paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
     cardText.js          Name sanitising/storage and the card date.
-  share/shareCard.js   Web Share API, or download + copy caption.
+  game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
+    RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
+    rushScoring.js       Streak multiplier, per-target time limit, points.
+    rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
+  share/downloadBlob.js Saves the finished PNG through a temporary download link.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
-  ui/                  DOM widgets: Toast, StartScreen, HandOverlay, CardOverlay, LayoutPicker,
-                       Countdown, CardPreview, CardHud.
+  ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
+                       Countdown, CardPreview, CardHud, GameHud, GameResults.
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
 ```
@@ -72,18 +94,30 @@ src/
 video → HandTracker.detect() → HandFrame
       → GestureInterpreter.update(frame, now) → { actions, cursors, label }
       → dispatch(action)  (createActionHandler)
-      → ItemManager / HeartShower / Snowfall + Toast + Sfx + ParticleBursts
+      → HeartShower / Snowfall + Toast + Sfx + ParticleBursts
 keyboard → keyToAction() → dispatch(action)     ← same path, same Actions
+
+Free play (no card, no game): a spawn builds the yard instead of dropping an item.
+dispatch(spawn) → decor.offerItem(item, from)  (DecorScene: pure phase machine + DecorSession)
+      → hooks (createDecorHooks): onPlace → items.place (fly to spot, pinned) | onReject → items.reject (tumble)
+      → yard full → onComplete → confetti + cheer; it stays until melt → items.meltAll + decor.reset
+Starting a card (C) or the game (G) melts the yard and resets it; decorFlow.update shows the next spot.
 
 Card Mode (card.phase !== 'off'): the same Actions take a detour.
 dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + CardSession)
       → hooks (createCardHooks): onPlace → items.place (fly to spot) | onReject → items.reject (tumble)
       → card full → celebrating → countdown → capturing → hooks.onCapture → cardFlow.requestCapture()
       → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
+
+Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
+and are dropped during the countdown and results (melt is always dropped).
+      → hooks (createGameHooks): onHit → items.spawn(…, { lifetimeS }) + burst + "+N" | onWrong → shake + boop
+      → 60 s up → results → bestScore.recordScore → GameResults
+G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
 ```
 
-Then every frame: `card.update → snow.update → items.update → bursts.update → hearts.update →
-cursors.update → cardFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
+Then every frame: `decor.update → card.update → game.update → gameHud.render → snow.update → items.update → bursts.update →
+hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
 
@@ -98,6 +132,9 @@ photo has to be read in the same task.
   video the player sees); it is cleared (`null`) otherwise, and free play keeps the plain mapping.
 - **Card space**: `0..1` inside the 4:5 card rect, origin top-left, as seen on screen (not mirrored).
   `stage.cardToWorld(p)` for 3D, `cardToScreen(p, stage.cardRect())` for CSS px.
+- **Yard spot**: screen `x` (`0..1`, as seen) plus a `lift` above the snowy ground. `stage.groundToWorld`
+  for 3D, `stage.groundToScreen` for CSS px. A stacked spot's `lift` is written in its base item's
+  builder units; `app/DecorPlacement` turns it into world units.
 
 ## SOLID, applied here
 
@@ -141,9 +178,11 @@ photo has to be read in the same task.
 1. **Files ≤ 200 lines, functions ≤ 40 lines.** Over that, extract a helper or a module.
 2. **One exported class or one cohesive group of functions per file.** File name = main export
    (`PascalCase.js` for classes, `camelCase.js` otherwise).
-3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | share) → (scene | utils | config)`.
+3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | game | share) → (scene | utils | config)`.
    - `gestures/` and `input/` must not import three.js or `items/`/`effects/`.
    - `card/` imports only `config`, `utils` and itself (pure logic + Canvas 2D, no three.js, no DOM ids).
+   - `game/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
+   - `decor/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
@@ -157,7 +196,7 @@ photo has to be read in the same task.
    Pure visual geometry inside a builder (radii, offsets) may stay inline.
 6. **Freeze shared tables**: `Object.freeze` for config, catalogs and maps.
 7. **Names say what, units say how much**: `HOLD_MS`, `LIFETIME_S`, `dt` (s), `now` (ms), `t` (s).
-   Booleans read as questions (`isBlizzardPalm`, `melting`).
+   Booleans read as questions (`isPalm`, `melting`).
 8. **Private by default**: use `#private` fields/methods; expose only what callers use.
 
 ### Behaviour
@@ -166,8 +205,9 @@ photo has to be read in the same task.
    inside pure modules; the caller passes `now`.
 10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
     Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
-    Explained exceptions: `card.update(dt)` needs no `t`; `cardFlow.update()` takes no time at all
-    (it only mirrors the card's state into the next-spot hint), and `cardFlow.afterRender()` runs
+    Explained exceptions: `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
+    only draws the game's state (no time of its own); `cardFlow.update()` and `decorFlow.update()` take no
+    time at all (they only mirror the next-spot hint), and `cardFlow.afterRender()` runs
     after `stage.render()` (see the frame order above).
 11. **Dispose what you create.** When removing a mesh, dispose its geometry and material.
     Never dispose shared resources (textures from `scene/textures.js`, `HeartShower`'s shared geometry).
@@ -192,9 +232,11 @@ photo has to be read in the same task.
 
 ## Testing rules
 
-20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `GestureInterpreter`,
+20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `shareCard`, plus `createActionHandler` (card actions, with fakes).
+    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
+    `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), plus `createActionHandler` (yard, card
+    and game actions, with fakes).
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
@@ -207,7 +249,8 @@ photo has to be read in the same task.
 1. `src/items/builders/reindeer.js` exporting `buildReindeer()`: a new Group, base at y = 0.
 2. Add `reindeer: { build, emoji, color, size, motion, notes }` to `items/catalog.js`.
 3. Make it reachable: a row in `gestures/gestureMap.js` and/or a key in `input/keyboard.js` (+ its test).
-4. Update the legend in `index.html`.
+4. Give it a spot in `decor/decorLayout.js` (+ its test's counts), or it can only appear on a card or in the game.
+5. Update the legend in `index.html`.
 
 **Add a gesture**: MediaPipe's built-in names are `Open_Palm`, `Closed_Fist`, `Victory`, `Thumb_Up`,
 `Thumb_Down`, `Pointing_Up`, `ILoveYou`. For those, add a row in `gestureMap.js`. For a custom pose,
@@ -225,6 +268,11 @@ from a handler in `createActionHandler.js`.
    (and to the style list in `templates.test.js`).
 3. Nothing else: the picker, overlay and export read the template. Check it in the browser at
    a landscape and a portrait size, then look at the exported PNG.
+
+**Change the yard** (free play's scene): edit `decor/decorLayout.js`. A spot is `{ id, item, x, lift, size, base }`;
+`x` is screen 0..1 as seen, `lift` is in the base item's builder units (0 on the ground), `base` names the spot
+it stands on (filled first). The yard is tuned for a 16:10 view and shrinks in narrower windows (`DECOR` in
+`config.js`). Check it in the browser at a landscape and a portrait size.
 
 **Tune feel**: change `config.js` only.
 

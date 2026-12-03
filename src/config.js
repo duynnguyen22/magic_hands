@@ -8,7 +8,14 @@ export const GESTURE = Object.freeze({
   HOLD_MS: 350,               // a gesture must be held this long before it fires
   REPEAT_MS: 1400,            // keep holding = keep firing at this pace
   MIN_SCORE: 0.6,             // below this confidence a gesture counts as "None"
-  BLIZZARD_COOLDOWN_MS: 6000, // two open palms can't re-trigger faster than this
+  BLIZZARD_COOLDOWN_MS: 6000, // a wipe can't start another blizzard faster than this
+});
+
+/** One-hand wipe 👋 (open palm swept side to side) → blizzard. Distances are fractions of the image width. */
+export const WIPE = Object.freeze({
+  MIN_STROKE: 0.12,    // a sweep must cover at least this much; also the jitter allowance at the turns
+  STROKE_GAP_MS: 500,  // each sweep must land within this long of the last, so a slow drift isn't a wipe
+  STROKES: 3,          // left-right-left (or right-left-right)
 });
 
 /** Two-hand heart 🫶. Distances are in "hand sizes" (wrist → middle knuckle). */
@@ -29,6 +36,15 @@ export const ITEMS = Object.freeze({
   GRAVITY: 18,
   POP_S: 0.7,       // pop-in animation length
   MELT_RATE: 0.7,   // melt progress per second (1 = gone)
+});
+
+/** 🏡 Free play: the fixed yard scene the gestures build. Spots live in decor/decorLayout.js. */
+export const DECOR = Object.freeze({
+  REPLACE_GRACE_S: 2,   // a kind placed less than this ago isn't scolded when offered again (held pose)
+  CONFETTI_BURSTS: 5,   // sparkle bursts across the top when the yard is complete …
+  CONFETTI_Y: 0.16,     // … at this screen height (0 = top)
+  DESIGN_ASPECT: 1.6,   // the layout is tuned for this view aspect (w/h) …
+  MIN_FIT: 0.55,        // … narrower windows shrink the pieces, down to this factor
 });
 
 /** Falling snow and blizzards. */
@@ -72,5 +88,31 @@ export const CARD = Object.freeze({
   STEP_S: 1,           // seconds per countdown number
   // Card-space rectangle (0..1) where the face should sit
   FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
-  CAPTION: 'Made my Christmas card with my hands 🎄✨ #MagicHands #MerryChristmas',
+});
+
+const MS_PER_S = 1000;
+
+/** 🎯 Gesture Rush: make the shown gesture before its timer runs out. */
+export const GAME = Object.freeze({
+  ROUND_S: 60,              // length of a round
+  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
+  STEP_S: 1,                // seconds per countdown number
+  ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
+  BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // bonus targets: hand heart, wipe
+  BONUS_CHANCE: 0.15,       // chance a new target is a bonus
+  BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
+  BONUS_GAP_S: 8,           // bonuses at least this far apart
+  // no blizzard target until a wipe can fire again (any blizzard, even an ignored one, starts the cooldown)
+  BLIZZARD_REST_S: GESTURE.BLIZZARD_COOLDOWN_MS / MS_PER_S,
+  BONUS_FACTOR: 3,          // bonus targets score this many times more
+  LIMIT_START_S: 3,         // time per target at streak 0
+  LIMIT_STEP_S: 0.15,       // less time per streak step
+  LIMIT_MIN_S: 1.2,         // never less than this
+  BONUS_LIMIT_S: 4,         // bonus targets always get this long (harder to make)
+  BASE_POINTS: 100,         // points per hit
+  SPEED_POINTS: 100,        // extra points for an instant hit, scaled by time left
+  // [streak reached, multiplier], highest first
+  MULTIPLIERS: Object.freeze([Object.freeze([10, 4]), Object.freeze([6, 3]), Object.freeze([3, 2])]),
+  HELD_GRACE_S: 1.5,        // a repeat of the item just hit is ignored this long (> GESTURE.REPEAT_MS)
+  ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
 });
