@@ -32,4 +32,15 @@ export const MESSAGES = Object.freeze({
   gameTimeout: ['Too slow! ⏰', 'Missed it! 💨'],
   bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '👋' }),
   bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Wipe a palm side to side' }),
+  /** @param {string | null} name  @param {number} score */
+  challengeBanner: (name, score) => `🎯 ${name ?? 'A friend'} scored ${score} in Gesture Rush. Beat it!`,
+  challengeResult: Object.freeze({
+    won: (name, score) => `🏆 You beat ${name ?? 'your friend'}'s ${score}!`,
+    tied: (name, score) => `🤝 A tie with ${name ?? 'your friend'}: ${score} each!`,
+    lost: (name, score) => `${name ?? 'Your friend'} still leads with ${score}. One more go? 💪`,
+  }),
+  linkCopied: '🔗 Link copied! Paste it to a friend',
+  linkCopyFailed: 'Select the link and press Ctrl+C (⌘C on a Mac)',
+  phoneGateGeneric: '🎄 Magic Hands needs a laptop or desktop with a webcam.',
+  phoneGateEmailSubject: '🎄 Magic Hands: play this on my laptop',
 });
