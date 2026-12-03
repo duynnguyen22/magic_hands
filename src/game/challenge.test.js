@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHALLENGE } from '../config.js';
-import { challengeQuery, readChallenge } from './challenge.js';
+import { challengeOutcome, challengeQuery, challengeUrl, readChallenge } from './challenge.js';
 
 const SEED = 3_000_000_000;
 
@@ -44,5 +44,26 @@ describe('challenge links', () => {
     expect(read(long)).toHaveLength(CHALLENGE.NAME_MAX_CHARS);
     expect(read('Nguyễn Văn A')).toBe('Nguyễn Văn A');
     expect(read('   ')).toBeNull();
+  });
+});
+
+describe('challengeUrl', () => {
+  it('puts the challenge on the page address, dropping any old query', () => {
+    expect(challengeUrl('https://magic.test/', { score: 840, seed: 35 })).toBe('https://magic.test/?c=840-z');
+    expect(challengeUrl('https://magic.test/?c=1-1&n=Old#top', { score: 840, seed: 35 })).toBe('https://magic.test/?c=840-z');
+  });
+});
+
+describe('challengeOutcome', () => {
+  const friend = { score: 840, seed: 1, name: 'Lan' };
+
+  it('is null when nobody challenged the player', () => {
+    expect(challengeOutcome(900, null)).toBeNull();
+  });
+
+  it('says won, tied or lost against the friend\'s score', () => {
+    expect(challengeOutcome(841, friend)).toBe('won');
+    expect(challengeOutcome(840, friend)).toBe('tied');
+    expect(challengeOutcome(839, friend)).toBe('lost');
   });
 });

@@ -42,6 +42,29 @@ export function readChallenge(search, rules = CHALLENGE) {
   return { score, seed, name: cleanName(params.get(rules.NAME_PARAM), rules) };
 }
 
+/**
+ * The link to send a friend: this page's address with the challenge as its only query.
+ * @param {string} pageUrl  e.g. `location.href`; any query or hash on it is dropped
+ * @param {{ score: number, seed: number, name?: string | null }} challenge
+ * @returns {string}
+ */
+export function challengeUrl(pageUrl, challenge) {
+  const [page] = pageUrl.split(/[?#]/);
+  return `${page}?${challengeQuery(challenge)}`;
+}
+
+/**
+ * How a finished round compares with the friend's score; null when nobody challenged.
+ * @param {number} score
+ * @param {Challenge | null} challenge
+ * @returns {'won' | 'tied' | 'lost' | null}
+ */
+export function challengeOutcome(score, challenge) {
+  if (!challenge) return null;
+  if (score > challenge.score) return 'won';
+  return score === challenge.score ? 'tied' : 'lost';
+}
+
 /** Plain text only, single spaces, capped; empty means no name. */
 function cleanName(name, rules) {
   if (!name) return null;
