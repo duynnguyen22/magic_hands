@@ -14,12 +14,14 @@ import { MAX_FRAME_DT } from '../config.js';
  */
 export function createFrameLoop(deps) {
   const { clock, now, requestFrame, maxFrameDt = MAX_FRAME_DT } = deps;
-  const { handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items } = deps;
+  const { qualityFlow, handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items } = deps;
   const { bursts, hearts, cursors, cardFlow, decorFlow, stage } = deps;
 
   function tick() {
     requestFrame(tick);
-    const dt = Math.min(clock.getDelta(), maxFrameDt);
+    const frameS = clock.getDelta();
+    qualityFlow.update(frameS); // the real frame time: a slow laptop shows here, not in the capped step
+    const dt = Math.min(frameS, maxFrameDt);
     const t = clock.elapsedTime;
     const nowMs = now();
     coachFlow.update(nowMs, handInput.update(nowMs)); // camera frame → Actions, then the coach reads it

@@ -14,6 +14,7 @@ export class Snowfall {
   #boost = 1;
   #blizzardUntil = 0;
   #config;
+  #active; // flakes drawn and moved; fewer on slow laptops
 
   /** @param {import('three').Scene} scene */
   constructor(scene, config = WEATHER) {
@@ -21,6 +22,7 @@ export class Snowfall {
     const count = config.SNOWFLAKES;
     const positions = new Float32Array(count * 3);
     this.#speeds = new Float32Array(count);
+    this.#active = count;
     for (let i = 0; i < count; i++) {
       positions.set([randFloat(BOX.minX, BOX.maxX), randFloat(BOX.bottom, BOX.top), randFloat(BOX.minZ, BOX.maxZ)], i * 3);
       this.#speeds[i] = randFloat(0.6, 1.6);
@@ -37,6 +39,12 @@ export class Snowfall {
     return this.#boost - 1;
   }
 
+  /** Draws and moves only this share of the flakes. @param {number} share 0..1 */
+  setDensity(share) {
+    this.#active = Math.round(this.#speeds.length * share);
+    this.#geometry.setDrawRange(0, this.#active);
+  }
+
   /** @param {number} now  ms timestamp (performance.now()) */
   startBlizzard(now, durationMs = this.#config.BLIZZARD_MS) {
     this.#blizzardUntil = now + durationMs;
@@ -48,7 +56,7 @@ export class Snowfall {
     this.#boost += (target - this.#boost) * Math.min(1, dt * BOOST_EASE);
 
     const p = this.#geometry.attributes.position.array;
-    for (let i = 0; i < this.#speeds.length; i++) {
+    for (let i = 0; i < this.#active; i++) {
       const k = i * 3;
       p[k + 1] -= this.#speeds[i] * dt * this.#boost;
       p[k] += (Math.sin(t * 0.8 + i) * 0.3 + this.wind * WIND_DRIFT) * dt;

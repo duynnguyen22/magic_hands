@@ -16,16 +16,25 @@ import { EVENTS } from '../config.js';
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
  * @param {Pick<import('../net/createEventLog.js').EventLog, 'once'>} deps.events
  * @param {() => import('../gestures/HandTracker.js').HandTracker | null} deps.getTracker
- * @returns {{ update: (now: number) => { hands: number, fired: boolean } | null }}
+ * @returns {{ update: (now: number) => { hands: number, fired: boolean } | null,
+ *   setDetectEvery: (frames: number) => void }}
  */
 export function createHandInput(deps) {
   const { video, overlay, interpreter, cursors, stage, card, picker, label, dispatch, events } = deps;
+  let detectEvery = 1;
+  let frameCount = 0;
   return {
+    /** Slow laptops read the camera only every Nth frame (QUALITY.LEVELS). @param {number} frames */
+    setDetectEvery(frames) {
+      detectEvery = frames;
+    },
     /**
      * Reads one camera frame. @param {number} now ms, the clock MediaPipe's video mode needs
      * @returns {{ hands: number, fired: boolean } | null} for the coach; null when there was no new frame
      */
     update(now) {
+      frameCount += 1;
+      if (frameCount % detectEvery !== 0) return null;
       const frame = deps.getTracker()?.detect(video, now);
       if (!frame) return null;
       overlay.draw(frame);

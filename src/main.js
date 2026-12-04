@@ -57,6 +57,8 @@ import { HandCoach } from './gestures/HandCoach.js';
 import { createLightMeter } from './input/lightMeter.js';
 import { CoachHint } from './ui/CoachHint.js';
 import { hasPracticed } from './app/practiceFlag.js';
+import { QualityGovernor } from './app/QualityGovernor.js';
+import { createQualityFlow } from './app/createQualityFlow.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -183,8 +185,9 @@ const coachFlow = createCoachFlow({
   coach: new HandCoach(), hint: new CoachHint($('coach-hint')), getTracker: startup.getTracker, track: events.track,
   lightMeter: createLightMeter({ video: dom.video, canvas: document.createElement('canvas') }),
 });
+const qualityFlow = createQualityFlow({ governor: new QualityGovernor(), stage, snow, handInput, track: events.track });
 createFrameLoop({
   clock: new Clock(), now: () => performance.now(), requestFrame: (fn) => requestAnimationFrame(fn),
-  handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items, bursts, hearts, cursors,
+  qualityFlow, handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items, bursts, hearts, cursors,
   cardFlow, decorFlow, stage,
 }).tick();
