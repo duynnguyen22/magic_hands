@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { LEADERBOARD, PLAYER_NAMES } from '../src/config.js';
+import { scoreBounds } from '../src/game/maxScore.js';
+
+const SQL_PATH = new URL('./migrations/20261204000000_leaderboard.sql', import.meta.url);
+
+/** The migration text; read per test so a missing file fails the test, not the collection. */
+const readSql = () => readFileSync(SQL_PATH, 'utf8');
+
+/** Words of `name constant text[] := array['A', 'B'];` in order. */
+function sqlWords(sql, name) {
+  const match = new RegExp(`${name} constant text\\[\\] := array\\[([^\\]]*)\\]`).exec(sql);
+  expect(match, `${name} array`).not.toBeNull();
+  return match[1].split(',').map((word) => word.trim().replace(/^'|'$/g, ''));
+}
+
+/** Value of `name constant integer := 99;`. */
+function sqlInteger(sql, name) {
+  const match = new RegExp(`\\b${name} constant integer := (\\d+);`).exec(sql);
+  expect(match, `${name} constant`).not.toBeNull();
+  return Number(match[1]);
+}
+
+describe('leaderboard migration stays in sync with the JS config', () => {
+  it('has the same adjectives and nouns, in order', () => {
+    const sql = readSql();
+    expect(sqlWords(sql, 'adjectives')).toEqual([...PLAYER_NAMES.ADJECTIVES]);
+    expect(sqlWords(sql, 'nouns')).toEqual([...PLAYER_NAMES.NOUNS]);
+  });
+
+  it('has the same number and hit caps', () => {
+    const sql = readSql();
+    expect(sqlInteger(sql, 'max_number')).toBe(PLAYER_NAMES.MAX_NUMBER);
+    expect(sqlInteger(sql, 'max_hits')).toBe(LEADERBOARD.MAX_HITS);
+  });
+
+  it('has the same score bounds', () => {
+    const sql = readSql();
+    const { maxPerHit, maxBonuses, bonusExtra } = scoreBounds();
+    expect(sqlInteger(sql, 'max_per_hit')).toBe(maxPerHit);
+    expect(sqlInteger(sql, 'max_bonuses')).toBe(maxBonuses);
+    expect(sqlInteger(sql, 'bonus_extra')).toBe(bonusExtra);
+  });
+});
