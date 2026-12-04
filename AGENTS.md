@@ -36,7 +36,8 @@ src/
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
   style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
-                       game-mode.css (Gesture Rush board, target card, results) and challenge.css.
+                       game-mode.css (Gesture Rush board, target card, results), challenge.css and leaderboard.css
+                       (results: top 10 + rating).
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
@@ -57,6 +58,11 @@ src/
     deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     practiceFlag.js         This browser did the Rush practice (blocked storage counts as done).
+    createLeaderboardFlow.js Round end → submit a plausible camera-play score, then the top 10 + rank (or an error line).
+    createRatingFlow.js     The 2-tap rating, once per browser; rating_given.
+    playerName.js           Pure: random preset name (Adjective Animal), stored name, reroll; isPresetName.
+    browserFlag.js          One "this browser did X" flag in localStorage (blocked storage counts as done); ratingFlag.js
+                            and practiceFlag.js are the rating and practice flags on top of it.
     ambientMode.js          The backdrop's moving layer runs in free play only; createAmbientFlow feeds it a wrapped clock.
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
@@ -94,16 +100,21 @@ src/
     rushTypes.js         RushPhase, RushStats, RushHooks typedefs (types only).
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng; matchesTarget.
+    maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
+  net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure).
+  supabase/            migrations/ (events table, leaderboard + submit_score); leaderboardSql.test.js keeps the SQL
+                       in step with config and maxScore.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors,
                        AmbientSky (aurora clock, ChimneySmoke, ShootingStar, twinkle clock; pure: smokePuff, shootingStarPath).
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
                        cabin, fairy lights, twinkling stars, moon), aurora, twinklePoints, textures, shapes;
                        pure: hillProfile, fairyLights.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
-                       Countdown, CardPreview, CardHud, GameHud, GameResults, PhoneGate, CoachHint.
+                       Countdown, CardPreview, CardHud, GameHud, GameResults (+ LeaderboardPanel), PhoneGate,
+                       CoachHint. index.js re-exports them for main.js (it creates nothing).
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
   utils/seededRng.js   Repeatable rng (mulberry32): a Rush round's seed replays its targets; card decorations.
@@ -142,8 +153,15 @@ G → gameStart, Esc → leave (exits the game if one is active, else the card).
 A browser's first round starts with practice (RushGame 'practice' phase, practiceFlag): 3 untimed targets, then
 the countdown; Skip → gameSkipPractice. Practice draws nothing from the round's rng, so challenges stay fair.
 
+Leaderboard and rating: a round end calls createGameHooks' `onRoundEnd(stats)` (after `results.show`), which main.js
+points at `leaderboardFlow.onRoundEnd` and `ratingFlow.onRoundEnd`. leaderboardFlow submits only camera play with a
+plausible score (never keyboard-only), then shows the top 10 and the player's rank; a failed call shows an error line.
+ratingFlow asks once per browser (ratingFlag) and sends `rating_given`. The server re-checks every score in
+`submit_score`, so the client checks are courtesy, not security. A player's name lives in main.js (playerName.js).
+
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
-and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow and createQualityFlow
+and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
+(`rating_given`) and createQualityFlow
 (`once` to createHandInput).
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
 ```
@@ -215,7 +233,8 @@ photo has to be read in the same task.
    - `card/` imports only `config`, `utils` and itself (pure logic + Canvas 2D, no three.js, no DOM ids).
    - `game/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
    - `decor/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
-   - `net/` imports only `config` (it gets `fetch` injected; no DOM, no globals).
+   - `net/` (two modules: createEventLog, createLeaderboard) imports only `config` (each gets `fetch` injected;
+     no DOM, no globals).
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
@@ -273,8 +292,9 @@ photo has to be read in the same task.
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
+    `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `leaderboardSql` (supabase/),
     plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
-    `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow` and `createFrameLoop`, with fakes.
+    `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
