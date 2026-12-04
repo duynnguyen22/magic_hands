@@ -62,6 +62,7 @@ describe('real game', () => {
   it('never scores above the maximum, even hitting every target instantly', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { score, hits } = playPerfectRound(seed);
+      expect(hits).toBeGreaterThan(0); // the round really was played
       expect(score).toBeLessThanOrEqual(maxPossibleScore(hits));
     }
   });
