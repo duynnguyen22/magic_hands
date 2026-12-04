@@ -6,6 +6,8 @@ import { recordScore } from './bestScore.js';
 
 /** Sound for a bonus hit; the handler kept the effect quiet so the game owns the feedback. */
 const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
+/** Results without challenge links (the default when none are wired). */
+const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
 
 /**
  * Builds the RushGame hooks: how the app shows game events (HUD, results, 3D items, sound).
@@ -22,10 +24,12 @@ const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
  * @param {import('../ui/GameHud.js').GameHud} deps.hud
  * @param {import('../ui/GameResults.js').GameResults} deps.results
  * @param {(score: number) => { best: number, isNewBest: boolean }} [deps.record]  saves the best score
+ * @param {(stats: import('../game/RushGame.js').RushStats) => { link: string, challengeLine: string }}
+ *   [deps.describeChallenge]  the round as a challenge link, and who won against a friend
  * @returns {import('../game/RushGame.js').RushHooks}
  */
 export function createGameHooks(deps) {
-  const { hud, sfx, toast, countdown, results, record = recordScore } = deps;
+  const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
@@ -59,7 +63,7 @@ export function createGameHooks(deps) {
     },
     onEnd(stats) {
       const { best, isNewBest } = record(stats.score);
-      results.show({ ...stats, best, isNewBest });
+      results.show({ ...stats, best, isNewBest, ...describeChallenge(stats) });
       sfx.play(isNewBest ? 'cheer' : 'beep');
     },
   };

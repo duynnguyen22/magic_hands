@@ -1,12 +1,13 @@
 import { GAME } from '../config.js';
 import { clamp } from '../utils/math.js';
+import { randomSeed, seededRng } from '../utils/seededRng.js';
 import { multiplierFor, pointsFor, timeLimitS } from './rushScoring.js';
 import { pickTarget } from './rushTargets.js';
 
 /**
  * @typedef {'off' | 'countdown' | 'playing' | 'results'} RushPhase
  * @typedef {import('./rushTargets.js').RushTarget} RushTarget
- * @typedef {{ score: number, hits: number, bestStreak: number }} RushStats
+ * @typedef {{ score: number, hits: number, bestStreak: number, seed: number }} RushStats  `seed` replays the round
  * @typedef {{
  *   onPhase?: (phase: RushPhase) => void,
  *   onCountdown?: (n: number) => void,
@@ -23,7 +24,10 @@ import { pickTarget } from './rushTargets.js';
 export class RushGame {
   #hooks;
   #rules;
-  #rng;
+  #makeRng;
+  #newSeed;
+  #rng = null;     // this round's rng, from its seed
+  #seed = null;
   #phase = 'off';
   #clockS = 0;     // time since construction, advanced only by update(dt)
   #elapsedS = 0;   // time in the current countdown step
@@ -40,11 +44,16 @@ export class RushGame {
   #streak = 0;
   #bestStreak = 0;
 
-  /** @param {{ hooks?: RushHooks, rules?: typeof GAME, rng?: () => number }} [opts] */
-  constructor({ hooks = {}, rules = GAME, rng = Math.random } = {}) {
+  /**
+   * @param {{ hooks?: RushHooks, rules?: typeof GAME, makeRng?: (seed: number) => () => number,
+   *   newSeed?: () => number }} [opts]  `makeRng`: a round's rng from its seed; `newSeed`: a seed for
+   *   a round nobody challenged
+   */
+  constructor({ hooks = {}, rules = GAME, makeRng = seededRng, newSeed = randomSeed } = {}) {
     this.#hooks = hooks;
     this.#rules = rules;
-    this.#rng = rng;
+    this.#makeRng = makeRng;
+    this.#newSeed = newSeed;
   }
 
   /** @returns {RushPhase} */
@@ -54,6 +63,8 @@ export class RushGame {
   /** @returns {RushTarget | null} */
   get target() { return this.#target; }
   get score() { return this.#score; }
+  /** The seed of the current (or last) round: the same seed asks for the same targets. */
+  get seed() { return this.#seed; }
   get streak() { return this.#streak; }
   get multiplier() { return multiplierFor(this.#streak, this.#rules); }
   /** Seconds left in the round. */
@@ -61,17 +72,16 @@ export class RushGame {
   /** Share of the current target's time still left, 1 → 0. */
   get targetLeftRatio() { return this.#limitS ? clamp(1 - this.#targetAgeS / this.#limitS, 0, 1) : 0; }
 
-  /** Starts a fresh round (from any phase) with the 3-2-1 countdown. */
-  start() {
-    this.#score = 0;
-    this.#hits = 0;
-    this.#streak = 0;
-    this.#bestStreak = 0;
-    this.#roundS = 0;
-    this.#target = null;
-    this.#limitS = 0;
-    this.#lastBonusS = -Infinity;
-    this.#lastBlizzardS = -Infinity;
+  /**
+   * Starts a fresh round (from any phase) with the 3-2-1 countdown.
+   * @param {number} [seed]  a challenge's seed; a new one when omitted
+   */
+  start(seed = this.#newSeed()) {
+    this.#seed = seed >>> 0;
+    this.#rng = this.#makeRng(this.#seed);
+    this.#score = 0; this.#hits = 0; this.#streak = 0; this.#bestStreak = 0;
+    this.#roundS = 0; this.#target = null; this.#limitS = 0;
+    this.#lastBonusS = -Infinity; this.#lastBlizzardS = -Infinity;
     this.#lastHit = { item: null, atS: -Infinity };
     this.#enter('countdown');
     this.#showCount(this.#rules.COUNTDOWN_FROM);
@@ -121,7 +131,7 @@ export class RushGame {
     this.#targetAgeS += dt;
     if (this.#roundS >= this.#rules.ROUND_S) {
       this.#enter('results');
-      this.#hooks.onEnd?.({ score: this.#score, hits: this.#hits, bestStreak: this.#bestStreak });
+      this.#hooks.onEnd?.({ score: this.#score, hits: this.#hits, bestStreak: this.#bestStreak, seed: this.#seed });
     } else if (this.#targetAgeS >= this.#limitS) {
       // A missed bonus only loses the chance: bonus moves are hard, don't punish trying.
       if (!this.#target.isBonus) this.#streak = 0;

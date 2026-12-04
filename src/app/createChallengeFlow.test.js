@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createChallengeFlow } from './createChallengeFlow.js';
+import { MESSAGES } from './messages.js';
+
+const PAGE = 'https://magic.test/?c=840-1&n=Lan';
+const FRIEND = { score: 840, seed: 1, name: 'Lan' };
+
+/** Fakes that record what the flow asks of the screens. */
+function setup({ challenge = null, gatePhone = false, clipboard = { writeText: vi.fn(async () => {}) } } = {}) {
+  const handlers = {};
+  const startScreen = { showChallenge: vi.fn() };
+  const results = { onCopyLink: (fn) => { handlers.copy = fn; }, selectLink: vi.fn() };
+  const phoneGate = {
+    show: vi.fn(), hide: vi.fn(), selectLink: vi.fn(),
+    onCopy: (fn) => { handlers.gateCopy = fn; }, onPlayAnyway: (fn) => { handlers.playAnyway = fn; },
+  };
+  const toast = { show: vi.fn() };
+  const flow = createChallengeFlow({
+    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast,
+  });
+  return { flow, startScreen, results, phoneGate, toast, clipboard, handlers };
+}
+
+describe('createChallengeFlow: the start screen and the round', () => {
+  it("shows the friend's score on the start screen", () => {
+    const { startScreen } = setup({ challenge: FRIEND });
+    expect(startScreen.showChallenge).toHaveBeenCalledWith(MESSAGES.challengeBanner('Lan', 840));
+  });
+
+  it('shows no banner without a challenge', () => {
+    expect(setup().startScreen.showChallenge).not.toHaveBeenCalled();
+  });
+
+  it("replays the friend's seed, or none without a challenge", () => {
+    expect(setup({ challenge: FRIEND }).flow.challengeSeed()).toBe(1);
+    expect(setup().flow.challengeSeed()).toBeUndefined();
+  });
+});
+
+describe('createChallengeFlow: the results', () => {
+  it('links the round just played and says who won', () => {
+    const { flow } = setup({ challenge: FRIEND });
+    expect(flow.describe({ score: 900, seed: 77 })).toEqual({
+      link: 'https://magic.test/?c=900-25',
+      challengeLine: MESSAGES.challengeResult.won('Lan', 840),
+    });
+    expect(flow.describe({ score: 100, seed: 1 }).challengeLine).toBe(MESSAGES.challengeResult.lost('Lan', 840));
+  });
+
+  it('says nothing about a challenge when there was none', () => {
+    expect(setup().flow.describe({ score: 900, seed: 77 }).challengeLine).toBe('');
+  });
+
+  it("copies the last round's link", async () => {
+    const { flow, clipboard, toast, handlers } = setup();
+    const { link } = flow.describe({ score: 300, seed: 5 });
+    await handlers.copy();
+    expect(clipboard.writeText).toHaveBeenCalledWith(link);
+    expect(toast.show).toHaveBeenCalledWith(MESSAGES.linkCopied);
+  });
+
+  it('selects the link for a manual copy when the clipboard refuses', async () => {
+    const clipboard = { writeText: vi.fn(async () => { throw new Error('denied'); }) };
+    const { flow, results, toast, handlers } = setup({ clipboard });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    flow.describe({ score: 300, seed: 5 });
+    await handlers.copy();
+    expect(results.selectLink).toHaveBeenCalled();
+    expect(toast.show).toHaveBeenCalledWith(MESSAGES.linkCopyFailed);
+  });
+});
+
+describe('createChallengeFlow: the laptop-only screen', () => {
+  it('shows on a phone, with the link that opened the page and an email to send it on', () => {
+    const { phoneGate } = setup({ challenge: FRIEND, gatePhone: true });
+    const shown = phoneGate.show.mock.calls[0][0];
+    expect(shown.url).toBe(PAGE);
+    expect(shown.line).toBe(MESSAGES.challengeBanner('Lan', 840));
+    expect(shown.emailHref.startsWith('mailto:?')).toBe(true);
+    expect(shown.emailHref).toContain(encodeURIComponent(PAGE));
+  });
+
+  it('lets the phone player try anyway', () => {
+    const { phoneGate, handlers } = setup({ gatePhone: true });
+    handlers.playAnyway();
+    expect(phoneGate.hide).toHaveBeenCalled();
+  });
+
+  it('copies the page link from the laptop-only screen', async () => {
+    const { clipboard, handlers } = setup({ gatePhone: true });
+    await handlers.gateCopy();
+    expect(clipboard.writeText).toHaveBeenCalledWith(PAGE);
+  });
+
+  it('stays hidden on a laptop', () => {
+    expect(setup().phoneGate.show).not.toHaveBeenCalled();
+  });
+});

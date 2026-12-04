@@ -6,18 +6,28 @@ export class StartScreen {
   #gameButton;
   #keyboardButton;
   #status;
+  #challenge;
 
   /**
    * @param {{ root: HTMLElement, startButton: HTMLButtonElement, cardButton: HTMLButtonElement,
-   *   gameButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement }} els
+   *   gameButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement,
+   *   challenge: HTMLElement }} els  `challenge`: the friend's-score banner, hidden until shown
    */
-  constructor({ root, startButton, cardButton, gameButton, keyboardButton, status }) {
+  constructor({ root, startButton, cardButton, gameButton, keyboardButton, status, challenge }) {
     this.#root = root;
     this.#startButton = startButton;
     this.#cardButton = cardButton;
     this.#gameButton = gameButton;
     this.#keyboardButton = keyboardButton;
     this.#status = status;
+    this.#challenge = challenge;
+  }
+
+  /** Shows a friend's challenge and makes Gesture Rush the main button. @param {string} text */
+  showChallenge(text) {
+    this.#challenge.textContent = text;
+    this.#challenge.hidden = false;
+    this.#root.classList.add('challenged');
   }
 
   /** @param {() => void} handler */

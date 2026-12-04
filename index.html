@@ -87,10 +87,15 @@
       <h2>🎯 Time's up!</h2>
       <div id="game-score-final" data-stat="score">0</div>
       <p id="game-new-best" data-stat="newBest" hidden>New best! 🏆</p>
+      <p id="game-challenge" data-stat="challenge" hidden></p>
       <div class="game-results-stats">
         <div>Best <b data-stat="best">0</b></div>
         <div>Hits <b data-stat="hits">0</b></div>
         <div>Longest streak <b data-stat="bestStreak">0</b></div>
+      </div>
+      <div class="share-link">
+        <input id="game-link" data-stat="link" readonly aria-label="Link to this round">
+        <button id="game-copy" data-stat="copyLink" type="button">🔗 Challenge a friend</button>
       </div>
       <button id="game-again" data-stat="playAgain">🔁 Play again</button>
       <button id="game-back" data-stat="back" class="ghost">Back to free play</button>
@@ -111,11 +116,27 @@
     <div class="card">
       <h1>🎄 Magic Hands 🎄</h1>
       <p>Wave at your camera to fill the screen with Christmas.</p>
+      <p id="start-challenge" hidden></p>
       <button id="start-btn">✨ Start the magic</button>
       <button id="start-card-btn">🎴 Make a card</button>
       <button id="start-game-btn">🎯 Gesture Rush</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>
+    </div>
+  </div>
+
+  <!-- Phones and tablets: the game needs a laptop or desktop -->
+  <div id="phone-gate" hidden>
+    <div class="card">
+      <h1>💻 Play on a laptop</h1>
+      <p id="phone-gate-line"></p>
+      <p>Magic Hands watches your hands through a webcam and needs a bigger screen. Send this link to your laptop or desktop:</p>
+      <div class="share-link">
+        <input id="phone-gate-link" readonly aria-label="Link to open on a laptop">
+        <button id="phone-gate-copy" type="button">🔗 Copy link</button>
+      </div>
+      <a id="phone-gate-email" class="share-email" href="mailto:">✉️ Email it to myself</a>
+      <button id="phone-gate-anyway" type="button" class="ghost">Try anyway on this device</button>
     </div>
   </div>
 

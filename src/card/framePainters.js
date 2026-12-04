@@ -1,3 +1,5 @@
+import { seededRng } from '../utils/seededRng.js';
+
 /**
  * Border-band painters, one per CardTemplate.frame style. Pure Canvas 2D:
  * every size is relative to the card width so the live overlay and the
@@ -12,17 +14,6 @@ const INNER_RADIUS = 0.045;
 const BAUBLE_COLORS = Object.freeze(['#e53935', '#ffd54f', '#e1f5fe']);
 const CONFETTI_COLORS = Object.freeze(['#ff6f91', '#4dd0e1', '#ffffff', '#81c784']);
 const SHADOW = 'rgba(0, 0, 0, 0.45)';
-
-/** Tiny seeded PRNG (mulberry32) so decorations land in the same place every paint. */
-function seeded(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function roundedRectPath(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y);
@@ -100,7 +91,7 @@ function paintCandy(ctx, w, h, palette) {
 function paintPine(ctx, w, h, palette) {
   const b = BAND.pine * w;
   fillBand(ctx, w, h, b, palette.frame);
-  const rand = seeded(7);
+  const rand = seededRng(7); // same seed, same decorations every paint
   const needles = 900;
   ctx.save();
   ctx.lineCap = 'round';
@@ -153,7 +144,7 @@ function paintConfetti(ctx, w, h, palette) {
   const b = BAND.confetti * w;
   fillBand(ctx, w, h, b, palette.frame);
   edgeLine(ctx, w, h, b, palette.accent);
-  const rand = seeded(42);
+  const rand = seededRng(42); // same seed, same decorations every paint
   const pieces = 220;
   const colors = [palette.accent, palette.text, ...CONFETTI_COLORS];
   for (let i = 0; i < pieces; i++) {

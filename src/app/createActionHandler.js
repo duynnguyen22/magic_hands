@@ -24,6 +24,7 @@ const HEART_SPARKLE = 0xff5c9a;
  * @param {import('../game/RushGame.js').RushGame} deps.game  while on, input goes to the game instead
  * @param {() => void} deps.openPicker  shows the card layout picker
  * @param {() => boolean} deps.closePicker  hides it without picking; true if it was open
+ * @param {() => number | undefined} [deps.challengeSeed]  the friend's seed while the page came from a challenge
  * @param {() => number} [deps.now]
  * @returns {(action: import('../types.js').Action) => void}
  */
@@ -141,14 +142,14 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
 }
 
 /** Starting and leaving a Gesture Rush round. */
-function gameHandlers({ card, game, decor, closePicker }) {
+function gameHandlers({ card, game, decor, closePicker, challengeSeed = () => undefined }) {
   return {
-    gameStart() {
+    gameStart({ seed }) {
       if (card.phase !== 'off') return; // one mode at a time
       if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
       closePicker();
       decor.reset();
-      game.start();
+      game.start(seed ?? challengeSeed()); // a challenge replays its seed; none means a fresh round
     },
     gameExit() {
       game.exit();

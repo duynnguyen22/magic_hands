@@ -47,6 +47,12 @@ Card full? Confetti, "Smile! 3‑2‑1", snap: you get a 1080×1350 Christmas ca
 Add your name, then Download. Camera shy? `H` hides you behind the snowy night.
 The photo never leaves your device.
 
+## 🎯 Challenge a friend
+
+Finish a Gesture Rush round and press **Challenge a friend**: the link copies to your clipboard.
+Whoever opens it plays the same targets and sees whether they beat your score. Magic Hands is made
+for laptops and desktops; open a challenge on a phone and it offers to send the link to your computer.
+
 ## Made with
 
 [three.js](https://threejs.org) for the 3D scene,

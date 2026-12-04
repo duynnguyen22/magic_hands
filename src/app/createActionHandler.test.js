@@ -16,7 +16,7 @@ function fakeGame(phase = 'off', result = 'ignored') {
 }
 
 /** Just enough collaborators for mode routing; anything else would throw if touched. */
-function setup({ phase = 'building', isPickerOpen = false, game = fakeGame() } = {}) {
+function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), challengeSeed } = {}) {
   const card = { phase, acceptsGestures: true, exit: vi.fn() };
   let pickerOpen = isPickerOpen;
   const closePicker = vi.fn(() => {
@@ -33,7 +33,7 @@ function setup({ phase = 'building', isPickerOpen = false, game = fakeGame() } =
   const items = { spawn: vi.fn(), meltAll: vi.fn(() => 1) };
   const sfx = { play: vi.fn() };
   const dispatch = createActionHandler({
-    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx,
+    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed,
   });
   return { card, game, decor, items, closePicker, openPicker, toast, hearts, dispatch };
 }
@@ -144,6 +144,24 @@ describe('createActionHandler: modes never overlap', () => {
     const { game, dispatch } = setup({ phase: 'off' });
     dispatch({ type: 'gameStart' });
     expect(game.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('gameStart passes a challenge seed on to the round', () => {
+    const { game, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'gameStart', seed: 77 });
+    expect(game.start).toHaveBeenCalledWith(77);
+  });
+
+  it('gameStart replays the open challenge when the action carries no seed (G key, Play again)', () => {
+    const { game, dispatch } = setup({ phase: 'off', challengeSeed: () => 55 });
+    dispatch({ type: 'gameStart' });
+    expect(game.start).toHaveBeenCalledWith(55);
+  });
+
+  it('gameStart uses a fresh seed when nobody challenged', () => {
+    const { game, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'gameStart' });
+    expect(game.start).toHaveBeenCalledWith(undefined);
   });
 
   it('gameStart closes an open layout picker first', () => {

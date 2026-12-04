@@ -4,7 +4,6 @@
  */
 import { Clock } from 'three';
 import './style.css';
-
 import { ITEMS, MAX_FRAME_DT } from './config.js';
 import { Stage } from './scene/Stage.js';
 import { buildEnvironment } from './scene/environment.js';
@@ -14,6 +13,7 @@ import { Snowfall } from './effects/Snowfall.js';
 import { ParticleBursts } from './effects/ParticleBursts.js';
 import { HeartShower } from './effects/HeartShower.js';
 import { HandCursors } from './effects/HandCursors.js';
+import { AmbientSky } from './effects/AmbientSky.js';
 import { HandTracker } from './gestures/HandTracker.js';
 import { GestureInterpreter } from './gestures/GestureInterpreter.js';
 import { startCamera } from './input/camera.js';
@@ -28,10 +28,12 @@ import { CardPreview } from './ui/CardPreview.js';
 import { CardHud } from './ui/CardHud.js';
 import { GameHud } from './ui/GameHud.js';
 import { GameResults } from './ui/GameResults.js';
+import { PhoneGate } from './ui/PhoneGate.js';
 import { Sfx } from './audio/Sfx.js';
 import { CardMode } from './card/CardMode.js';
 import { CARD_TEMPLATES } from './card/templates.js';
 import { RushGame } from './game/RushGame.js';
+import { readChallenge } from './game/challenge.js';
 import { DecorScene } from './decor/DecorScene.js';
 import { DECOR_SPOTS } from './decor/decorLayout.js';
 import { SpotHint } from './ui/SpotHint.js';
@@ -39,9 +41,12 @@ import { createActionHandler } from './app/createActionHandler.js';
 import { createCardHooks } from './app/createCardHooks.js';
 import { createDecorHooks } from './app/createDecorHooks.js';
 import { createDecorFlow } from './app/createDecorFlow.js';
+import { createAmbientFlow } from './app/ambientMode.js';
 import { DecorPlacement } from './app/DecorPlacement.js';
 import { createCardFlow } from './app/createCardFlow.js';
 import { createGameHooks } from './app/createGameHooks.js';
+import { createChallengeFlow } from './app/createChallengeFlow.js';
+import { shouldGatePhone } from './app/deviceGate.js';
 import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
 import { MESSAGES } from './app/messages.js';
@@ -61,8 +66,7 @@ const dom = {
 
 /* ---------- Modules ---------- */
 const stage = new Stage(dom.canvas);
-const backdrop = buildEnvironment(stage);
-
+const { backdrop, twinkleTime, chimneyTop } = buildEnvironment(stage);
 const snow = new Snowfall(stage.scene);
 const bursts = new ParticleBursts(stage.scene);
 const hearts = new HeartShower(stage, { scale: ITEMS.SCALE });
@@ -75,7 +79,7 @@ const overlay = new HandOverlay(dom.overlay, dom.video);
 const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
   root: $('start'), startButton: $('start-btn'), cardButton: $('start-card-btn'),
-  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'),
+  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
 });
 
 /* ---------- Card Mode ---------- */
@@ -109,8 +113,20 @@ const gameHud = new GameHud({
   labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton },
 });
 const results = new GameResults($('game-results'));
+const challengeFlow = createChallengeFlow({
+  challenge: readChallenge(location.search), pageUrl: location.href, startScreen, results, toast,
+  clipboard: navigator.clipboard,
+  phoneGate: new PhoneGate({
+    root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'), copyButton: $('phone-gate-copy'),
+    emailLink: $('phone-gate-email'), playAnywayButton: $('phone-gate-anyway'),
+  }),
+  gatePhone: shouldGatePhone({ hasFinePointer: matchMedia('(any-pointer: fine)').matches, isOverridden: false }),
+});
 const game = new RushGame({
-  hooks: createGameHooks({ stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results }),
+  hooks: createGameHooks({
+    stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results,
+    describeChallenge: challengeFlow.describe,
+  }),
 });
 
 /* ---------- Free play: the yard scene ---------- */
@@ -122,10 +138,12 @@ const decorFlow = createDecorFlow({
   decor, placement, hint: new SpotHint($('decor-hint')),
   isFreePlay: () => card.phase === 'off' && !game.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
 });
+const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), card, game });
 
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
+  challengeSeed: challengeFlow.challengeSeed,
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
@@ -138,13 +156,11 @@ window.addEventListener('resize', () => cardFlow.resize());
 const startup = createStartup({
   startScreen, toast, sfx, dom, startCamera, createTracker: () => HandTracker.create(), dispatch,
 });
-
 window.addEventListener('keydown', () => sfx.unlock());
 bindKeyboard(window, dispatch);
 
 /* ---------- Main loop ---------- */
 const clock = new Clock();
-
 function processHands(tracker, now) {
   const frame = tracker.detect(dom.video, now);
   if (!frame) return;
@@ -163,13 +179,13 @@ function tick() {
   const dt = Math.min(clock.getDelta(), MAX_FRAME_DT);
   const t = clock.elapsedTime;
   const now = performance.now();
-
   const tracker = startup.getTracker();
   if (tracker) processHands(tracker, now);
   decor.update(dt);
   card.update(dt);
   game.update(dt);
   if (game.isActive) gameHud.render(game); // reads score/clock/timer bar; no time of its own
+  ambientFlow.update(dt, t); // aurora, smoke, shooting stars, twinkle: free play only
   snow.update(dt, t, now);
   items.update(dt, t, snow.wind);
   bursts.update(dt);
