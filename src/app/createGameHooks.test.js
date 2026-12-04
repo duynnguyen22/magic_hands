@@ -15,6 +15,22 @@ describe('createGameHooks: funnel events', () => {
   });
 });
 
+describe('createGameHooks: leaderboard', () => {
+  it('hands the finished round to onRoundEnd after the results show', () => {
+    const order = [];
+    const onRoundEnd = vi.fn(() => order.push('roundEnd'));
+    const hooks = createGameHooks({
+      hud: {}, toast: {}, countdown: {}, sfx: { play: vi.fn() },
+      results: { show: vi.fn(() => order.push('show')) },
+      record: () => ({ best: 1, isNewBest: false }), onRoundEnd,
+    });
+    const stats = { score: 840, hits: 7, bestStreak: 4, seed: 1 };
+    hooks.onEnd(stats);
+    expect(onRoundEnd).toHaveBeenCalledWith(stats);
+    expect(order).toEqual(['show', 'roundEnd']);
+  });
+});
+
 describe('createGameHooks: practice', () => {
   const TREE = { kind: 'item', item: 'tree', isBonus: false };
   const setup = () => {
