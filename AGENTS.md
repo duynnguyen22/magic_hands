@@ -45,6 +45,10 @@ src/
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
     createHandInput.js      Per frame: camera frame → hand overlay, cursors, gesture label, Actions; counts first_gesture.
+    createFrameLoop.js      The main loop: calls every per-frame module in the documented order.
+    createCoachFlow.js      Coaching on the frame loop: hand count + room light → HandCoach → CoachHint; coach_shown.
+    QualityGovernor.js      Pure: smoothed frame rate under QUALITY.MIN_FPS for a while → one level down, never up.
+    createQualityFlow.js    Applies a lower level (pixel ratio, snow, detect every Nth frame); quality_lowered.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
     CardExport.js           The finished photo: re-letters it on name edits; Download.
@@ -52,16 +56,19 @@ src/
     createChallengeFlow.js  Challenge links: start banner, replay the friend's seed, results link + copy, phone gate.
     deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
+    practiceFlag.js         This browser did the Rush practice (blocked storage counts as done).
     ambientMode.js          The backdrop's moving layer runs in free play only; createAmbientFlow feeds it a wrapped clock.
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
     GestureInterpreter.js Pure state machine: hold/repeat timing, wipe → blizzard, heart.
+    HandCoach.js         Pure: which first-30-s hint to show (show a hand, hold a pose, too dark) until a gesture fires.
     WipeTracker.js       Pure per-hand wipe detector: open palm swept side to side.
     heartDetector.js     Pure geometry for the two-hand heart.
     gestureMap.js        Gesture name → Action. Data only.
     landmarks.js         Named landmark indices.
-  input/               Other inputs: camera.js (getUserMedia), keyboard.js (keys → Actions).
+  input/               Other inputs: camera.js (getUserMedia), keyboard.js (keys → Actions), lightMeter.js (room
+                       brightness from the camera; pure lightLevel.js: meanLuma, isDark with two thresholds).
   items/               Spawnable 3D items.
     catalog.js           Registry: item key → builder, size, motion, notes. Data only.
     builders/*.js        One file per item. Each returns a fresh THREE.Group.
@@ -82,9 +89,11 @@ src/
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
     cardText.js          Name sanitising/storage and the card date.
   game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
-    RushGame.js          Phase machine: off → countdown → playing → results; offerAction → hit | wrong | ignored.
+    RushGame.js          Phase machine: off → (practice) → countdown → playing → results; offerAction → hit | wrong | ignored.
+    RushPractice.js      The untimed practice targets before a browser's first round.
+    rushTypes.js         RushPhase, RushStats, RushHooks typedefs (types only).
     rushScoring.js       Streak multiplier, per-target time limit, points.
-    rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
+    rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng; matchesTarget.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
@@ -94,10 +103,11 @@ src/
                        cabin, fairy lights, twinkling stars, moon), aurora, twinklePoints, textures, shapes;
                        pure: hillProfile, fairyLights.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
-                       Countdown, CardPreview, CardHud, GameHud, GameResults, PhoneGate.
+                       Countdown, CardPreview, CardHud, GameHud, GameResults, PhoneGate, CoachHint.
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
   utils/seededRng.js   Repeatable rng (mulberry32): a Rush round's seed replays its targets; card decorations.
+  utils/readWithProgress.js A download's bytes with progress (the hand model's percentage on the start screen).
 ```
 
 ### Data flow (one frame)
@@ -129,13 +139,16 @@ Each round has a seed (RushGame.start(seed)); the same seed asks for the same ta
 the same moments. A page opened from a challenge link (`?c=…`) replays that seed for every round
 (createChallengeFlow.challengeSeed), and the results offer a link to the round just played.
 G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
+A browser's first round starts with practice (RushGame 'practice' phase, practiceFlag): 3 untimed targets, then
+the countdown; Skip → gameSkipPractice. Practice draws nothing from the round's rng, so challenges stay fair.
 
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
-and hands `track` to createStartup, createChallengeFlow and createGameHooks (`once` to createHandInput).
+and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow and createQualityFlow
+(`once` to createHandInput).
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
 ```
 
-Then every frame: `handInput.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
+Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
 hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
@@ -223,9 +236,11 @@ photo has to be read in the same task.
 9. **Pure where possible.** Decision logic (gestures, keyboard mapping, geometry checks)
    takes time and data as arguments and returns results. No `Date.now()`/`performance.now()`
    inside pure modules; the caller passes `now`.
-10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
-    Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
-    Explained exceptions: `handInput.update(now)` needs only the clock MediaPipe's video mode reads; `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
+10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from `app/createFrameLoop`.
+    Don't clamp `dt` yourself; the loop already caps it at `MAX_FRAME_DT`.
+    Explained exceptions: `qualityFlow.update(dt)` takes the real, uncapped frame time (slowness is what it measures);
+    `handInput.update(now)` needs only the clock MediaPipe's video mode reads and returns the frame's
+    `{ hands, fired }`, which `coachFlow.update(now, frame)` reads; `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
     only draws the game's state (no time of its own); `cardFlow.update()` and `decorFlow.update()` take no
     time at all (they only mirror the next-spot hint), and `cardFlow.afterRender()` runs
     after `stage.render()` (see the frame order above).
@@ -257,8 +272,9 @@ photo has to be read in the same task.
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
-    `createEventLog`, plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`,
-    `createStartup`, `createGameHooks` and `createHandInput`, with fakes.
+    `createEventLog`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
+    plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
+    `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
