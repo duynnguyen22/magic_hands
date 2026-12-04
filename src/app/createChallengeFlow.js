@@ -1,10 +1,15 @@
 import { challengeOutcome, challengeUrl } from '../game/challenge.js';
+import { EVENTS } from '../config.js';
 import { MESSAGES } from './messages.js';
+
+/** Without an event log, nothing is counted. */
+const NO_TRACK = () => {};
 
 /**
  * Challenge links, end to end: shows the friend's score on the start screen, replays their seed,
  * says on the results who won and copies a link to the round just played. Phones and tablets get the
- * laptop-only screen instead, which keeps the link so it can be sent on to a computer.
+ * laptop-only screen instead, which keeps the link so it can be sent on to a computer. Counts each of
+ * those funnel steps (never the friend's name).
  *
  * @param {object} deps
  * @param {import('../game/challenge.js').Challenge | null} deps.challenge  read from the page address
@@ -15,15 +20,23 @@ import { MESSAGES } from './messages.js';
  * @param {boolean} deps.gatePhone  true on a phone or tablet (see deviceGate.js)
  * @param {Pick<Clipboard, 'writeText'> | undefined} deps.clipboard  missing on insecure pages
  * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
  */
 export function createChallengeFlow(deps) {
-  const { challenge, pageUrl, startScreen, results } = deps;
+  const { challenge, pageUrl, startScreen, results, track = NO_TRACK } = deps;
   const banner = challenge ? MESSAGES.challengeBanner(challenge.name, challenge.score) : null;
   let lastLink = '';
 
+  if (challenge) track(EVENTS.CHALLENGE_OPENED, { score: challenge.score });
   if (banner) startScreen.showChallenge(banner);
-  results.onCopyLink(() => copyLink(lastLink, deps, () => results.selectLink()));
-  if (deps.gatePhone) showPhoneGate(deps, banner);
+  results.onCopyLink(async () => {
+    const copied = await copyLink(lastLink, deps, () => results.selectLink());
+    track(EVENTS.CHALLENGE_SENT, { copied });
+  });
+  if (deps.gatePhone) {
+    track(EVENTS.PHONE_GATED, { challenged: Boolean(challenge) });
+    showPhoneGate({ ...deps, track }, banner);
+  }
 
   return {
     /** The friend's seed while the page came from a challenge, so every round replays theirs. */
@@ -45,26 +58,35 @@ export function createChallengeFlow(deps) {
 
 /** Laptop-only screen: the challenge, the link, an email to self; or try anyway. */
 function showPhoneGate(deps, banner) {
-  const { phoneGate, pageUrl } = deps;
+  const { phoneGate, pageUrl, track } = deps;
   const subject = encodeURIComponent(MESSAGES.phoneGateEmailSubject);
   phoneGate.show({
     line: banner ?? MESSAGES.phoneGateGeneric,
     url: pageUrl,
     emailHref: `mailto:?subject=${subject}&body=${encodeURIComponent(pageUrl)}`,
   });
-  phoneGate.onCopy(() => copyLink(pageUrl, deps, () => phoneGate.selectLink()));
+  phoneGate.onCopy(async () => {
+    await copyLink(pageUrl, deps, () => phoneGate.selectLink());
+    track(EVENTS.GATE_LINK_SENT, { method: 'copy' });
+  });
+  phoneGate.onEmail(() => track(EVENTS.GATE_LINK_SENT, { method: 'email' }));
   phoneGate.onPlayAnyway(() => phoneGate.hide());
 }
 
-/** Copies a link and says so; if the browser refuses, selects it so the player can copy by hand. */
+/**
+ * Copies a link and says so; if the browser refuses, selects it so the player can copy by hand.
+ * @returns {Promise<boolean>} true when the clipboard took it
+ */
 async function copyLink(url, { clipboard, toast }, selectForManualCopy) {
   try {
     await clipboard.writeText(url);
     toast.show(MESSAGES.linkCopied);
+    return true;
   } catch (err) {
     // Expected when clipboard access is blocked or missing; the selected link is the fallback.
     console.warn('Clipboard refused', err);
     selectForManualCopy();
     toast.show(MESSAGES.linkCopyFailed);
+    return false;
   }
 }

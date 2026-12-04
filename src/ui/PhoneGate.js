@@ -37,6 +37,11 @@ export class PhoneGate {
     this.#els.copyButton.addEventListener('click', fn);
   }
 
+  /** @param {() => void} fn  runs when the email link is opened (the mail app takes it from there) */
+  onEmail(fn) {
+    this.#els.emailLink.addEventListener('click', fn);
+  }
+
   /** @param {() => void} fn */
   onPlayAnyway(fn) {
     this.#els.playAnywayButton.addEventListener('click', fn);

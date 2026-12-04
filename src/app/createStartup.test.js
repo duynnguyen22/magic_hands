@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from 'vitest';
+import { EVENTS } from '../config.js';
+import { createStartup } from './createStartup.js';
+
+/** Fake start screen and camera; returns the start-screen handlers and the recorded events. */
+function setup({ startCamera = vi.fn(async () => ({})) } = {}) {
+  const handlers = {};
+  const startScreen = {
+    onStart: (fn) => { handlers.start = fn; }, onStartCard: (fn) => { handlers.card = fn; },
+    onStartGame: (fn) => { handlers.game = fn; }, onKeyboardOnly: (fn) => { handlers.keyboard = fn; },
+    setStatus: vi.fn(), setBusy: vi.fn(), hide: vi.fn(),
+  };
+  const track = vi.fn();
+  createStartup({
+    startScreen, toast: { show: vi.fn() }, sfx: { unlock: vi.fn() },
+    dom: { video: {}, bgVideo: {}, cam: { classList: { add: vi.fn() } } },
+    startCamera, createTracker: vi.fn(async () => ({})), dispatch: vi.fn(), track,
+  });
+  return { handlers, track };
+}
+
+describe('createStartup: funnel events', () => {
+  it('counts the page as opened', () => {
+    expect(setup().track).toHaveBeenCalledWith(EVENTS.PAGE_OPENED);
+  });
+
+  it('counts a camera that started with the hand model loaded', async () => {
+    const { handlers, track } = setup();
+    await handlers.start();
+    expect(track).toHaveBeenCalledWith(EVENTS.CAMERA_STARTED);
+  });
+
+  it('counts a camera that failed, by error name only', async () => {
+    const denied = Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { handlers, track } = setup({ startCamera: vi.fn(async () => { throw denied; }) });
+    await handlers.start();
+    expect(track).toHaveBeenCalledWith(EVENTS.CAMERA_FAILED, { reason: 'NotAllowedError' });
+    expect(track).not.toHaveBeenCalledWith(EVENTS.CAMERA_STARTED);
+  });
+
+  it('counts keyboard-only play', () => {
+    const { handlers, track } = setup();
+    handlers.keyboard();
+    expect(track).toHaveBeenCalledWith(EVENTS.KEYBOARD_ONLY);
+  });
+});

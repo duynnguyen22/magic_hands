@@ -49,6 +49,8 @@ import { createChallengeFlow } from './app/createChallengeFlow.js';
 import { shouldGatePhone } from './app/deviceGate.js';
 import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
+import { createHandInput } from './app/createHandInput.js';
+import { createEventLog } from './net/createEventLog.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -65,6 +67,11 @@ const dom = {
 };
 
 /* ---------- Modules ---------- */
+const env = import.meta.env;
+const events = createEventLog({
+  url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, session: crypto.randomUUID(),
+  baseProps: { env: env.VITE_VERCEL_ENV ?? env.MODE }, fetch: (...args) => fetch(...args),
+});
 const stage = new Stage(dom.canvas);
 const { backdrop, twinkleTime, chimneyTop } = buildEnvironment(stage);
 const snow = new Snowfall(stage.scene);
@@ -115,7 +122,7 @@ const gameHud = new GameHud({
 const results = new GameResults($('game-results'));
 const challengeFlow = createChallengeFlow({
   challenge: readChallenge(location.search), pageUrl: location.href, startScreen, results, toast,
-  clipboard: navigator.clipboard,
+  clipboard: navigator.clipboard, track: events.track,
   phoneGate: new PhoneGate({
     root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'), copyButton: $('phone-gate-copy'),
     emailLink: $('phone-gate-email'), playAnywayButton: $('phone-gate-anyway'),
@@ -125,7 +132,7 @@ const challengeFlow = createChallengeFlow({
 const game = new RushGame({
   hooks: createGameHooks({
     stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results,
-    describeChallenge: challengeFlow.describe,
+    describeChallenge: challengeFlow.describe, track: events.track,
   }),
 });
 
@@ -155,32 +162,23 @@ window.addEventListener('resize', () => cardFlow.resize());
 /* ---------- Start-up ---------- */
 const startup = createStartup({
   startScreen, toast, sfx, dom, startCamera, createTracker: () => HandTracker.create(), dispatch,
+  track: events.track,
 });
 window.addEventListener('keydown', () => sfx.unlock());
 bindKeyboard(window, dispatch);
 
 /* ---------- Main loop ---------- */
 const clock = new Clock();
-function processHands(tracker, now) {
-  const frame = tracker.detect(dom.video, now);
-  if (!frame) return;
-  overlay.draw(frame);
-  const result = interpreter.update(frame, now);
-  // From card complete until the preview closes, poses must not spawn anything or show up in the photo.
-  const shownCursors = card.showsCursors ? result.cursors : [];
-  cursors.set(shownCursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
-  dom.label.textContent = result.label;
-  // The layout picker is a dialog: poses made while reading it must not fill the card behind it.
-  if (card.acceptsGestures && !picker.isOpen) result.actions.forEach(dispatch);
-}
-
+const handInput = createHandInput({
+  video: dom.video, overlay, interpreter, cursors, stage, card, picker, label: dom.label, dispatch, events,
+  getTracker: startup.getTracker,
+});
 function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), MAX_FRAME_DT);
   const t = clock.elapsedTime;
   const now = performance.now();
-  const tracker = startup.getTracker();
-  if (tracker) processHands(tracker, now);
+  handInput.update(now); // camera frame → overlay, cursors, Actions (once the hand model is loaded)
   decor.update(dt);
   card.update(dt);
   game.update(dt);

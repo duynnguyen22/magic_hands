@@ -44,6 +44,7 @@ src/
                             a stacked spot on its base's placed size.
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
+    createHandInput.js      Per frame: camera frame → hand overlay, cursors, gesture label, Actions; counts first_gesture.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
     CardExport.js           The finished photo: re-letters it on name edits; Download.
@@ -86,6 +87,7 @@ src/
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
+  net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors,
                        AmbientSky (aurora clock, ChimneySmoke, ShootingStar, twinkle clock; pure: smokePuff, shootingStarPath).
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
@@ -127,9 +129,13 @@ Each round has a seed (RushGame.start(seed)); the same seed asks for the same ta
 the same moments. A page opened from a challenge link (`?c=…`) replays that seed for every round
 (createChallengeFlow.challengeSeed), and the results offer a link to the round just played.
 G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
+
+Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
+and hands `track` to createStartup, createChallengeFlow and createGameHooks (`once` to createHandInput).
+Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
 ```
 
-Then every frame: `decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
+Then every frame: `handInput.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
 hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
@@ -191,11 +197,12 @@ photo has to be read in the same task.
 1. **Files ≤ 200 lines, functions ≤ 40 lines.** Over that, extract a helper or a module.
 2. **One exported class or one cohesive group of functions per file.** File name = main export
    (`PascalCase.js` for classes, `camelCase.js` otherwise).
-3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | game | share) → (scene | utils | config)`.
+3. **Layer imports go one way:** `main.js → app → (gestures | input | items | effects | ui | audio | card | game | share | net) → (scene | utils | config)`.
    - `gestures/` and `input/` must not import three.js or `items/`/`effects/`.
    - `card/` imports only `config`, `utils` and itself (pure logic + Canvas 2D, no three.js, no DOM ids).
    - `game/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
    - `decor/` imports only `config`, `utils` and itself (pure logic, no three.js, no DOM).
+   - `net/` imports only `config` (it gets `fetch` injected; no DOM, no globals).
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
@@ -218,7 +225,7 @@ photo has to be read in the same task.
    inside pure modules; the caller passes `now`.
 10. **Every per-frame module exposes `update(dt, t[, now])`** and is called from the loop in `main.js`.
     Don't clamp `dt` yourself; `main.js` already caps it at `MAX_FRAME_DT`.
-    Explained exceptions: `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
+    Explained exceptions: `handInput.update(now)` needs only the clock MediaPipe's video mode reads; `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` need no `t`; `gameHud.render(game)`
     only draws the game's state (no time of its own); `cardFlow.update()` and `decorFlow.update()` take no
     time at all (they only mirror the next-spot hint), and `cardFlow.afterRender()` runs
     after `stage.render()` (see the frame order above).
@@ -250,7 +257,8 @@ photo has to be read in the same task.
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
-    plus `createActionHandler` (yard, card and game actions) and `createChallengeFlow`, with fakes.
+    `createEventLog`, plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`,
+    `createStartup`, `createGameHooks` and `createHandInput`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.

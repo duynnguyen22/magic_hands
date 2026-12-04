@@ -1,0 +1,39 @@
+import { EVENTS } from '../config.js';
+
+/**
+ * Camera frames → hand overlay, cursors, gesture label and Actions, once the hand model is loaded.
+ * Also counts the first gesture that fires on this page: the funnel's "hand tracking works here".
+ *
+ * @param {object} deps
+ * @param {HTMLVideoElement} deps.video
+ * @param {import('../ui/HandOverlay.js').HandOverlay} deps.overlay
+ * @param {import('../gestures/GestureInterpreter.js').GestureInterpreter} deps.interpreter
+ * @param {import('../effects/HandCursors.js').HandCursors} deps.cursors
+ * @param {import('../scene/Stage.js').Stage} deps.stage
+ * @param {{ showsCursors: boolean, acceptsGestures: boolean }} deps.card
+ * @param {{ isOpen: boolean }} deps.picker
+ * @param {HTMLElement} deps.label  shows the gesture being read
+ * @param {(action: import('../types.js').Action) => void} deps.dispatch
+ * @param {Pick<import('../net/createEventLog.js').EventLog, 'once'>} deps.events
+ * @param {() => import('../gestures/HandTracker.js').HandTracker | null} deps.getTracker
+ * @returns {{ update: (now: number) => void }}
+ */
+export function createHandInput(deps) {
+  const { video, overlay, interpreter, cursors, stage, card, picker, label, dispatch, events } = deps;
+  return {
+    /** Reads one camera frame. @param {number} now ms, the clock MediaPipe's video mode needs */
+    update(now) {
+      const frame = deps.getTracker()?.detect(video, now);
+      if (!frame) return;
+      overlay.draw(frame);
+      const result = interpreter.update(frame, now);
+      // From card complete until the preview closes, poses must not spawn anything or show up in the photo.
+      const shownCursors = card.showsCursors ? result.cursors : [];
+      cursors.set(shownCursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
+      label.textContent = result.label;
+      if (result.actions.length > 0) events.once(EVENTS.FIRST_GESTURE);
+      // The layout picker is a dialog: poses made while reading it must not fill the card behind it.
+      if (card.acceptsGestures && !picker.isOpen) result.actions.forEach((action) => dispatch(action));
+    },
+  };
+}
