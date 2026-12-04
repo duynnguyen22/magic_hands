@@ -155,6 +155,23 @@ export const GAME = Object.freeze({
   ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
 });
 
+/** 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/20261204000000_leaderboard.sql. */
+export const LEADERBOARD = Object.freeze({
+  SUBMIT_PATH: '/rest/v1/rpc/submit_score',
+  TOP_PATH: '/rest/v1/rpc/top_scores',
+  TOP_COUNT: 10,     // names shown on the results screen
+  MAX_HITS: 120,     // a held gesture fires after ~0.35 s; one hit per 0.5 s for 60 s is beyond any hand
+});
+
+/** Preset leaderboard names, "<Adjective> <Noun> <1..MAX_NUMBER>": no free text to moderate. */
+export const PLAYER_NAMES = Object.freeze({
+  ADJECTIVES: Object.freeze(['Jolly', 'Frosty', 'Merry', 'Snowy', 'Sparkly', 'Cosy',
+    'Twinkly', 'Sleepy', 'Speedy', 'Giggly', 'Brave', 'Fuzzy']),
+  NOUNS: Object.freeze(['Elf', 'Reindeer', 'Snowman', 'Penguin', 'Owl', 'Fox',
+    'Gingerbread', 'Robin', 'Moose', 'Yeti', 'Otter', 'Pinecone']),
+  MAX_NUMBER: 99,
+});
+
 export const CHALLENGE = Object.freeze({
   PARAM: 'c',               // query parameter: `<score>-<seed in base 36>`
   NAME_PARAM: 'n',          // query parameter: the challenger's name
