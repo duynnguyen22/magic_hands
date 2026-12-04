@@ -9,14 +9,16 @@ function fakeGame(phase = 'off', result = 'ignored') {
     phase,
     get isActive() { return this.phase !== 'off'; },
     get isPlaying() { return this.phase === 'playing'; },
+    get acceptsActions() { return this.phase === 'playing' || this.phase === 'practice'; },
     offerAction: vi.fn(() => result),
+    skipPractice: vi.fn(),
     start: vi.fn(),
     exit: vi.fn(),
   };
 }
 
 /** Just enough collaborators for mode routing; anything else would throw if touched. */
-function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), challengeSeed } = {}) {
+function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), challengeSeed, needsPractice } = {}) {
   const card = { phase, acceptsGestures: true, exit: vi.fn() };
   let pickerOpen = isPickerOpen;
   const closePicker = vi.fn(() => {
@@ -33,7 +35,7 @@ function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), ch
   const items = { spawn: vi.fn(), meltAll: vi.fn(() => 1) };
   const sfx = { play: vi.fn() };
   const dispatch = createActionHandler({
-    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed,
+    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed, needsPractice,
   });
   return { card, game, decor, items, closePicker, openPicker, toast, hearts, dispatch };
 }
@@ -149,19 +151,19 @@ describe('createActionHandler: modes never overlap', () => {
   it('gameStart passes a challenge seed on to the round', () => {
     const { game, dispatch } = setup({ phase: 'off' });
     dispatch({ type: 'gameStart', seed: 77 });
-    expect(game.start).toHaveBeenCalledWith(77);
+    expect(game.start).toHaveBeenCalledWith(77, { practice: false });
   });
 
   it('gameStart replays the open challenge when the action carries no seed (G key, Play again)', () => {
     const { game, dispatch } = setup({ phase: 'off', challengeSeed: () => 55 });
     dispatch({ type: 'gameStart' });
-    expect(game.start).toHaveBeenCalledWith(55);
+    expect(game.start).toHaveBeenCalledWith(55, { practice: false });
   });
 
   it('gameStart uses a fresh seed when nobody challenged', () => {
     const { game, dispatch } = setup({ phase: 'off' });
     dispatch({ type: 'gameStart' });
-    expect(game.start).toHaveBeenCalledWith(undefined);
+    expect(game.start).toHaveBeenCalledWith(undefined, { practice: false });
   });
 
   it('gameStart closes an open layout picker first', () => {
@@ -197,5 +199,26 @@ describe('createActionHandler: modes never overlap', () => {
     const { game, dispatch } = setup({ phase: 'off', game: fakeGame('countdown') });
     dispatch({ type: 'gameExit' });
     expect(game.exit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createActionHandler: practice before the first round', () => {
+  it('gameStart asks for practice on a browser that has not practised yet', () => {
+    const { game, dispatch } = setup({ phase: 'off', needsPractice: () => true });
+    dispatch({ type: 'gameStart', seed: 9 });
+    expect(game.start).toHaveBeenCalledWith(9, { practice: true });
+  });
+
+  it('a spawn during practice goes to the game', () => {
+    const { game, decor, dispatch } = setup({ phase: 'off', game: fakeGame('practice') });
+    dispatch({ type: 'spawn', item: 'tree', at: AT });
+    expect(game.offerAction).toHaveBeenCalledWith({ type: 'spawn', item: 'tree', at: AT });
+    expect(decor.offerItem).not.toHaveBeenCalled();
+  });
+
+  it('gameSkipPractice skips to the countdown', () => {
+    const { game, dispatch } = setup({ phase: 'off', game: fakeGame('practice') });
+    dispatch({ type: 'gameSkipPractice' });
+    expect(game.skipPractice).toHaveBeenCalledTimes(1);
   });
 });

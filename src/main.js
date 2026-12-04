@@ -4,7 +4,7 @@
  */
 import { Clock } from 'three';
 import './style.css';
-import { ITEMS, MAX_FRAME_DT } from './config.js';
+import { ITEMS } from './config.js';
 import { Stage } from './scene/Stage.js';
 import { buildEnvironment } from './scene/environment.js';
 import { ItemManager } from './items/ItemManager.js';
@@ -51,6 +51,14 @@ import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
 import { createHandInput } from './app/createHandInput.js';
 import { createEventLog } from './net/createEventLog.js';
+import { createFrameLoop } from './app/createFrameLoop.js';
+import { createCoachFlow } from './app/createCoachFlow.js';
+import { HandCoach } from './gestures/HandCoach.js';
+import { createLightMeter } from './input/lightMeter.js';
+import { CoachHint } from './ui/CoachHint.js';
+import { hasPracticed } from './app/practiceFlag.js';
+import { QualityGovernor } from './app/QualityGovernor.js';
+import { createQualityFlow } from './app/createQualityFlow.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -117,7 +125,7 @@ const cardFlow = createCardFlow({
 /* ---------- Gesture Rush ---------- */
 const gameHud = new GameHud({
   body: document.body, button: $('game-btn'), board: $('game-hud'),
-  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton },
+  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton, skip: MESSAGES.skipPracticeButton },
 });
 const results = new GameResults($('game-results'));
 const challengeFlow = createChallengeFlow({
@@ -150,10 +158,11 @@ const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twin
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
-  challengeSeed: challengeFlow.challengeSeed,
+  challengeSeed: challengeFlow.challengeSeed, needsPractice: () => !hasPracticed(),
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
+gameHud.onSkip(() => dispatch({ type: 'gameSkipPractice' }));
 results.onBack(() => dispatch({ type: 'gameExit' }));
 hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'cardExit' }));
 hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));
@@ -161,37 +170,24 @@ window.addEventListener('resize', () => cardFlow.resize());
 
 /* ---------- Start-up ---------- */
 const startup = createStartup({
-  startScreen, toast, sfx, dom, startCamera, createTracker: () => HandTracker.create(), dispatch,
+  startScreen, toast, sfx, dom, startCamera, createTracker: (opts) => HandTracker.create(opts), dispatch,
   track: events.track,
 });
 window.addEventListener('keydown', () => sfx.unlock());
 bindKeyboard(window, dispatch);
 
 /* ---------- Main loop ---------- */
-const clock = new Clock();
 const handInput = createHandInput({
   video: dom.video, overlay, interpreter, cursors, stage, card, picker, label: dom.label, dispatch, events,
   getTracker: startup.getTracker,
 });
-function tick() {
-  requestAnimationFrame(tick);
-  const dt = Math.min(clock.getDelta(), MAX_FRAME_DT);
-  const t = clock.elapsedTime;
-  const now = performance.now();
-  handInput.update(now); // camera frame → overlay, cursors, Actions (once the hand model is loaded)
-  decor.update(dt);
-  card.update(dt);
-  game.update(dt);
-  if (game.isActive) gameHud.render(game); // reads score/clock/timer bar; no time of its own
-  ambientFlow.update(dt, t); // aurora, smoke, shooting stars, twinkle: free play only
-  snow.update(dt, t, now);
-  items.update(dt, t, snow.wind);
-  bursts.update(dt);
-  hearts.update(dt, t);
-  cursors.update(t);
-  cardFlow.update();
-  decorFlow.update();
-  stage.render();
-  cardFlow.afterRender(); // same frame as render: the WebGL canvas is still filled
-}
-tick();
+const coachFlow = createCoachFlow({
+  coach: new HandCoach(), hint: new CoachHint($('coach-hint')), getTracker: startup.getTracker, track: events.track,
+  lightMeter: createLightMeter({ video: dom.video, canvas: document.createElement('canvas') }),
+});
+const qualityFlow = createQualityFlow({ governor: new QualityGovernor(), stage, snow, handInput, track: events.track });
+createFrameLoop({
+  clock: new Clock(), now: () => performance.now(), requestFrame: (fn) => requestAnimationFrame(fn),
+  qualityFlow, handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items, bursts, hearts, cursors,
+  cardFlow, decorFlow, stage,
+}).tick();

@@ -1,5 +1,6 @@
 import { FilesetResolver, GestureRecognizer } from '@mediapipe/tasks-vision';
 import { MEDIAPIPE } from '../config.js';
+import { readWithProgress } from '../utils/readWithProgress.js';
 
 const HAVE_CURRENT_DATA = 2;
 
@@ -11,11 +12,18 @@ export class HandTracker {
   #recognizer;
   #lastVideoTime = -1;
 
-  /** Loads the WASM runtime and model. Prefers the GPU, falls back to CPU. */
-  static async create(config = MEDIAPIPE) {
-    const fileset = await FilesetResolver.forVisionTasks(config.WASM_URL);
+  /**
+   * Loads the WASM runtime and, alongside it, the model (the bigger download, so its progress is shown).
+   * Prefers the GPU, falls back to CPU.
+   * @param {{ config?: typeof MEDIAPIPE, onProgress?: (ratio: number) => void }} [opts]
+   */
+  static async create({ config = MEDIAPIPE, onProgress = () => {} } = {}) {
+    const [fileset, model] = await Promise.all([
+      FilesetResolver.forVisionTasks(config.WASM_URL),
+      fetch(config.MODEL_URL).then((response) => readWithProgress(response, onProgress)),
+    ]);
     const options = (delegate) => ({
-      baseOptions: { modelAssetPath: config.MODEL_URL, delegate },
+      baseOptions: { modelAssetBuffer: model, delegate },
       runningMode: 'VIDEO',
       numHands: config.NUM_HANDS,
       minHandDetectionConfidence: config.MIN_CONFIDENCE,

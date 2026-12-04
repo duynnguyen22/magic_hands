@@ -124,6 +124,15 @@ export class Stage {
     this.scene.add(sun, warm);
   }
 
+  /**
+   * Renders at most `cap` device pixels per CSS pixel: slow laptops trade sharpness for frame rate.
+   * @param {number} cap
+   */
+  setMaxPixelRatio(cap) {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, cap));
+    this.renderer.setSize(innerWidth, innerHeight);
+  }
+
   #resize() {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();

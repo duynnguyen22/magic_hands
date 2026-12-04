@@ -29,9 +29,11 @@
  *   | { type: 'toggleHideMe' }
  *   | { type: 'gameStart', seed?: number }
  *   | { type: 'gameExit' }
+ *   | { type: 'gameSkipPractice' }
  *   | { type: 'leave' }} Action
  *
  * `leave` (Esc) backs out of whatever mode is on: the game, else the card.
  * `gameStart.seed` replays a challenge's targets; without it the round gets a fresh seed.
+ * `gameSkipPractice` (the Skip button) jumps from the first round's practice to the countdown.
  */
 export {};

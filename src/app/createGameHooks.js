@@ -3,6 +3,7 @@ import { MESSAGES } from './messages.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
 import { pick } from '../utils/math.js';
 import { recordScore } from './bestScore.js';
+import { markPracticed as markPracticedInStorage } from './practiceFlag.js';
 
 /** Sound for a bonus hit; the handler kept the effect quiet so the game owns the feedback. */
 const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
@@ -26,23 +27,37 @@ const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
  * @param {import('../ui/GameHud.js').GameHud} deps.hud
  * @param {import('../ui/GameResults.js').GameResults} deps.results
  * @param {(score: number) => { best: number, isNewBest: boolean }} [deps.record]  saves the best score
- * @param {(stats: import('../game/RushGame.js').RushStats) => { link: string, challengeLine: string }}
+ * @param {(stats: import('../game/rushTypes.js').RushStats) => { link: string, challengeLine: string }}
  *   [deps.describeChallenge]  the round as a challenge link, and who won against a friend
- * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: a finished round
- * @returns {import('../game/RushGame.js').RushHooks}
+ * @param {() => void} [deps.markPracticed]  remembers the practice is done
+ * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: practice, a finished round
+ * @returns {import('../game/rushTypes.js').RushHooks}
  */
 export function createGameHooks(deps) {
   const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
-  const { track = NO_TRACK } = deps;
+  const { track = NO_TRACK, markPracticed = markPracticedInStorage } = deps;
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
-      hud.showBoard(phase === 'countdown' || phase === 'playing');
+      hud.showBoard(phase === 'practice' || phase === 'countdown' || phase === 'playing');
+      hud.setPractice(phase === 'practice');
       if (phase !== 'playing') hud.hideTarget();
       if (phase !== 'results') results.hide();
-      if (phase === 'countdown') deps.items.meltAll(); // a clean stage for the round
+      if (phase === 'practice' || phase === 'countdown') deps.items.meltAll(); // a clean stage
+      if (phase === 'practice') toast.show(MESSAGES.practiceStart);
       if (phase === 'playing') toast.show(MESSAGES.gameGo);
       if (phase !== 'countdown') countdown.hide();
+    },
+    onPractice({ target, step, total }) {
+      hud.showTarget({ ...describeTarget(target, deps.catalog), label: MESSAGES.practiceLabel(step, total) });
+    },
+    onPracticeHit({ target, at }) {
+      hud.popPoints(MESSAGES.practiceHit);
+      popItem(deps, target.item, at);
+    },
+    onPracticeEnd({ skipped }) {
+      markPracticed();
+      track(EVENTS.PRACTICE_DONE, { skipped });
     },
     onCountdown(n) {
       countdown.show(n);

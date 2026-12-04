@@ -15,7 +15,8 @@ const NO_TRACK = () => {};
  * @param {import('../audio/Sfx.js').Sfx} deps.sfx
  * @param {{ video: HTMLVideoElement, bgVideo: HTMLVideoElement, cam: HTMLElement }} deps.dom
  * @param {(video: HTMLVideoElement) => Promise<MediaStream>} deps.startCamera
- * @param {() => Promise<import('../gestures/HandTracker.js').HandTracker>} deps.createTracker
+ * @param {(opts: { onProgress: (ratio: number) => void }) => Promise<import('../gestures/HandTracker.js').HandTracker>}
+ *   deps.createTracker  loads the hand model, reporting the download's progress
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
  * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null }}
@@ -35,7 +36,8 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
       dom.bgVideo.srcObject = stream; // same stream, shown full-screen behind the card
 
       startScreen.setStatus(MESSAGES.loadingModel);
-      tracker = await createTracker();
+      const onProgress = (ratio) => startScreen.setStatus(MESSAGES.loadingModelProgress(Math.round(ratio * 100)));
+      tracker = await createTracker({ onProgress });
       track(EVENTS.CAMERA_STARTED);
 
       startScreen.hide();

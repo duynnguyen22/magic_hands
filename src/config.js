@@ -93,6 +93,22 @@ export const MEDIAPIPE = Object.freeze({
  */
 export const CAMERA = Object.freeze({ WIDTH: 1280, HEIGHT: 720 });
 
+/**
+ * Quality steps for slow laptops (integrated GPUs): when the frame rate stays low, step down one
+ * level, never back up (app/QualityGovernor). Level 0 is the full look.
+ */
+export const QUALITY = Object.freeze({
+  MIN_FPS: 24,           // slower than this …
+  SLOW_HOLD_S: 3,        // … for this long → one level down
+  EMA_WEIGHT: 0.1,       // how fast the smoothed frame time follows each new frame (0..1)
+  MAX_SAMPLE_S: 0.25,    // longer frames are stalls (model load, tab switch), not slowness: ignored
+  LEVELS: Object.freeze([
+    Object.freeze({ PIXEL_RATIO: 2, SNOW: 1, DETECT_EVERY: 1 }),
+    Object.freeze({ PIXEL_RATIO: 1.25, SNOW: 0.6, DETECT_EVERY: 1 }),
+    Object.freeze({ PIXEL_RATIO: 1, SNOW: 0.35, DETECT_EVERY: 2 }), // hand detection every other frame
+  ]),
+});
+
 /** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
 export const MAX_FRAME_DT = 0.05;
 
@@ -119,6 +135,7 @@ export const GAME = Object.freeze({
   COUNTDOWN_FROM: 3,        // 3-2-1 before the round
   STEP_S: 1,                // seconds per countdown number
   ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
+  PRACTICE_ITEMS: Object.freeze(['tree', 'snowman', 'gift']), // untimed targets before a browser's first round
   BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // bonus targets: hand heart, wipe
   BONUS_CHANCE: 0.15,       // chance a new target is a bonus
   BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
@@ -165,4 +182,23 @@ export const EVENTS = Object.freeze({
   FIRST_GESTURE: 'first_gesture',       // once per page
   RUSH_FINISHED: 'rush_finished',       // { score, hits }
   CHALLENGE_SENT: 'challenge_sent',     // { copied }
+  COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
+  PRACTICE_DONE: 'practice_done',       // { skipped }
+  QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
+});
+
+/** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */
+export const COACH = Object.freeze({
+  NO_HAND_MS: 4000,      // no hand seen this long → "hold one hand up"
+  NO_GESTURE_MS: 5000,   // a hand seen this long without a gesture → "hold a pose still"
+  DARK_AFTER_MS: 2000,   // give the webcam's auto-exposure this long before calling the room dark
+});
+
+/** Room brightness from the camera (input/lightLevel), 0..255 luma. */
+export const LIGHT = Object.freeze({
+  SAMPLE_MS: 1000,       // read the camera's brightness this often
+  SAMPLE_W: 32,          // into a canvas this small (enough for an average)
+  SAMPLE_H: 18,
+  DARK_BELOW: 50,        // darker than this → the low-light hint …
+  LIGHT_ABOVE: 65,       // … which stays until it's brighter than this (no flicker at the edge)
 });

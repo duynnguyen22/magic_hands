@@ -20,6 +20,13 @@ function setup({ frame = FRAME, actions = [], tracker, showsCursors = true, isPi
 }
 
 describe('createHandInput', () => {
+  it('sums up the frame for the coach: how many hands, and whether a gesture fired', () => {
+    const twoHands = { hands: [{}, {}], aspect: 1 };
+    expect(setup({ frame: twoHands, actions: [SPAWN] }).input.update(1000)).toEqual({ hands: 2, fired: true });
+    expect(setup({ frame: twoHands }).input.update(1000)).toEqual({ hands: 2, fired: false });
+    expect(setup({ frame: null }).input.update(1000)).toBeNull();
+  });
+
   it('waits for the hand model and for a frame with hand data', () => {
     for (const opts of [{ tracker: null }, { frame: null }]) {
       const { deps, input } = setup(opts);
@@ -57,5 +64,15 @@ describe('createHandInput', () => {
     const { deps, input } = setup({ showsCursors: false });
     input.update(1000);
     expect(deps.cursors.set).toHaveBeenCalledWith([]);
+  });
+});
+
+describe('createHandInput: quality', () => {
+  it('reads the camera only every Nth frame when told to', () => {
+    const detect = vi.fn(() => FRAME);
+    const { input } = setup({ tracker: { detect } });
+    input.setDetectEvery(2);
+    for (let now = 1; now <= 6; now++) input.update(now);
+    expect(detect).toHaveBeenCalledTimes(3);
   });
 });

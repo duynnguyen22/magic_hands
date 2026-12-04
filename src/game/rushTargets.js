@@ -6,6 +6,19 @@ import { GAME } from '../config.js';
  * @typedef {{ kind: 'item' | 'hearts' | 'blizzard', item: string | null, isBonus: boolean }} RushTarget
  */
 
+/** An item target, e.g. for practice. @param {string} item @returns {RushTarget} */
+export const itemTarget = (item) => ({ kind: 'item', item, isBonus: false });
+
+/**
+ * Whether an Action makes the target: the target's item spawned, or its two-hand move.
+ * @param {RushTarget} target
+ * @param {import('../types.js').Action} action
+ */
+export function matchesTarget(target, action) {
+  if (target.kind === 'item') return action.type === 'spawn' && action.item === target.item;
+  return action.type === target.kind;
+}
+
 /** Picks from a list with an injected rng (0 ≤ rng() < 1). */
 const pickWith = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 
@@ -27,5 +40,5 @@ export function pickTarget({ previous, elapsedS, lastBonusS, lastBlizzardS = -In
     return { kind: pickWith(kinds, rng), item: null, isBonus: true };
   }
   const choices = rules.ITEMS.filter((item) => item !== previous?.item);
-  return { kind: 'item', item: pickWith(choices, rng), isBonus: false };
+  return itemTarget(pickWith(choices, rng));
 }

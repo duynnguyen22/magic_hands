@@ -52,7 +52,7 @@ function itemHandlers({ stage, items, toast, sfx, decor, card, game }) {
     spawn(action) {
       const { item, at } = action;
       if (game.isActive) {
-        if (game.isPlaying) game.offerAction(action);
+        if (game.acceptsActions) game.offerAction(action);
         return;
       }
       if (isCardOn()) {
@@ -142,14 +142,18 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
 }
 
 /** Starting and leaving a Gesture Rush round. */
-function gameHandlers({ card, game, decor, closePicker, challengeSeed = () => undefined }) {
+function gameHandlers({ card, game, decor, closePicker, challengeSeed = () => undefined, needsPractice = () => false }) {
   return {
     gameStart({ seed }) {
       if (card.phase !== 'off') return; // one mode at a time
       if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
       closePicker();
       decor.reset();
-      game.start(seed ?? challengeSeed()); // a challenge replays its seed; none means a fresh round
+      // A challenge replays its seed; none means a fresh round. A browser's first round starts with practice.
+      game.start(seed ?? challengeSeed(), { practice: needsPractice() });
+    },
+    gameSkipPractice() {
+      game.skipPractice();
     },
     gameExit() {
       game.exit();

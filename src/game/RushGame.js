@@ -2,30 +2,14 @@ import { GAME } from '../config.js';
 import { clamp } from '../utils/math.js';
 import { randomSeed, seededRng } from '../utils/seededRng.js';
 import { multiplierFor, pointsFor, timeLimitS } from './rushScoring.js';
-import { pickTarget } from './rushTargets.js';
+import { RushPractice } from './RushPractice.js';
+import { matchesTarget, pickTarget } from './rushTargets.js';
 
-/**
- * @typedef {'off' | 'countdown' | 'playing' | 'results'} RushPhase
- * @typedef {import('./rushTargets.js').RushTarget} RushTarget
- * @typedef {{ score: number, hits: number, bestStreak: number, seed: number }} RushStats  `seed` replays the round
- * @typedef {{
- *   onPhase?: (phase: RushPhase) => void,
- *   onCountdown?: (n: number) => void,
- *   onTarget?: (e: { target: RushTarget, limitS: number }) => void,
- *   onHit?: (e: { target: RushTarget, points: number, score: number, streak: number,
- *     multiplier: number, at?: import('../types.js').NormPoint }) => void,
- *   onWrong?: (e: { item: string, target: RushTarget, at?: import('../types.js').NormPoint }) => void,
- *   onTimeout?: (e: { target: RushTarget }) => void,
- *   onEnd?: (stats: RushStats) => void,
- * }} RushHooks
- */
+/** @typedef {import('./rushTypes.js').RushPhase} RushPhase  @typedef {import('./rushTypes.js').RushTarget} RushTarget */
 
-/** Gesture Rush phase machine: count down, play a timed round, show results. No DOM, no three.js. */
+/** Gesture Rush phase machine: practise (first round), count down, play a timed round, show results. Pure. */
 export class RushGame {
-  #hooks;
-  #rules;
-  #makeRng;
-  #newSeed;
+  #hooks; #rules; #makeRng; #newSeed; #practice;
   #rng = null;     // this round's rng, from its seed
   #seed = null;
   #phase = 'off';
@@ -39,14 +23,11 @@ export class RushGame {
   #lastBonusS = -Infinity;
   #lastBlizzardS = -Infinity; // round time of the last blizzard offered, hit or not
   #lastHit = { item: null, atS: -Infinity }; // for the held-pose grace
-  #score = 0;
-  #hits = 0;
-  #streak = 0;
-  #bestStreak = 0;
+  #score = 0; #hits = 0; #streak = 0; #bestStreak = 0;
 
   /**
-   * @param {{ hooks?: RushHooks, rules?: typeof GAME, makeRng?: (seed: number) => () => number,
-   *   newSeed?: () => number }} [opts]  `makeRng`: a round's rng from its seed; `newSeed`: a seed for
+   * @param {{ hooks?: import('./rushTypes.js').RushHooks, rules?: typeof GAME,
+   *   makeRng?: (seed: number) => () => number, newSeed?: () => number }} [opts]  `makeRng`: a round's rng from its seed; `newSeed`: a seed for
    *   a round nobody challenged
    */
   constructor({ hooks = {}, rules = GAME, makeRng = seededRng, newSeed = randomSeed } = {}) {
@@ -54,12 +35,15 @@ export class RushGame {
     this.#rules = rules;
     this.#makeRng = makeRng;
     this.#newSeed = newSeed;
+    this.#practice = new RushPractice(hooks);
   }
 
   /** @returns {RushPhase} */
   get phase() { return this.#phase; }
   get isActive() { return this.#phase !== 'off'; }
   get isPlaying() { return this.#phase === 'playing'; }
+  /** Gestures count now: a practice target or the round's. */
+  get acceptsActions() { return this.#phase === 'playing' || this.#phase === 'practice'; }
   /** @returns {RushTarget | null} */
   get target() { return this.#target; }
   get score() { return this.#score; }
@@ -73,18 +57,29 @@ export class RushGame {
   get targetLeftRatio() { return this.#limitS ? clamp(1 - this.#targetAgeS / this.#limitS, 0, 1) : 0; }
 
   /**
-   * Starts a fresh round (from any phase) with the 3-2-1 countdown.
+   * Starts a fresh round (from any phase) with the 3-2-1 countdown, after untimed practice targets when
+   * asked. Practice draws nothing from the round's rng, so a seed still asks for the same targets.
    * @param {number} [seed]  a challenge's seed; a new one when omitted
+   * @param {{ practice?: boolean }} [opts]
    */
-  start(seed = this.#newSeed()) {
+  start(seed = this.#newSeed(), { practice = false } = {}) {
     this.#seed = seed >>> 0;
     this.#rng = this.#makeRng(this.#seed);
     this.#score = 0; this.#hits = 0; this.#streak = 0; this.#bestStreak = 0;
     this.#roundS = 0; this.#target = null; this.#limitS = 0;
     this.#lastBonusS = -Infinity; this.#lastBlizzardS = -Infinity;
     this.#lastHit = { item: null, atS: -Infinity };
-    this.#enter('countdown');
-    this.#showCount(this.#rules.COUNTDOWN_FROM);
+    this.#practice.stop();
+    if (!practice || this.#rules.PRACTICE_ITEMS.length === 0) return this.#startCountdown();
+    this.#enter('practice');
+    this.#practice.start(this.#rules.PRACTICE_ITEMS);
+  }
+
+  /** Skips the rest of the practice and starts the countdown. */
+  skipPractice() {
+    if (this.#phase !== 'practice') return;
+    this.#practice.stop({ skipped: true });
+    this.#startCountdown();
   }
 
   /** Leaves the game. */
@@ -99,9 +94,10 @@ export class RushGame {
    * @returns {'hit' | 'wrong' | 'ignored'}
    */
   offerAction(action) {
+    if (this.#phase === 'practice') return this.#practiceAction(action);
     if (this.#phase !== 'playing') return 'ignored';
     if (action.type === 'blizzard') this.#lastBlizzardS = this.#roundS;
-    if (this.#matches(action)) return this.#hit(action);
+    if (matchesTarget(this.#target, action)) return this.#hit(action);
     if (action.type !== 'spawn' || this.#target.isBonus || this.#isHeldRepeat(action.item)) return 'ignored';
     this.#streak = 0;
     this.#hooks.onWrong?.({ item: action.item, target: this.#target, at: action.at });
@@ -140,10 +136,15 @@ export class RushGame {
     }
   }
 
-  #matches(action) {
-    const target = this.#target;
-    if (target.kind === 'item') return action.type === 'spawn' && action.item === target.item;
-    return action.type === target.kind;
+  #practiceAction(action) {
+    const result = this.#practice.offer(action);
+    if (result === 'hit' && !this.#practice.isOn) this.#startCountdown();
+    return result;
+  }
+
+  #startCountdown() {
+    this.#enter('countdown');
+    this.#showCount(this.#rules.COUNTDOWN_FROM);
   }
 
   #hit(action) {

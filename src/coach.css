@@ -1,0 +1,23 @@
+/* ---------- First 30 s: the coaching line ---------- */
+#coach-hint {
+  position: fixed;
+  bottom: 6%;
+  left: 3%; /* bottom-left: the moves legend holds the bottom-right corner */
+  z-index: 30; /* above the scene, below the card preview (35) and toast (36) */
+  max-width: min(52vw, 560px);
+  padding: 12px 22px;
+  border-radius: 18px;
+  background: rgba(10, 20, 40, 0.82);
+  border: 2px solid #ffd23f;
+  color: #fff;
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 600;
+  text-align: left;
+  pointer-events: none;
+  animation: coach-in 0.35s ease-out;
+}
+
+@keyframes coach-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
