@@ -29,13 +29,15 @@ const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
  * @param {(score: number) => { best: number, isNewBest: boolean }} [deps.record]  saves the best score
  * @param {(stats: import('../game/rushTypes.js').RushStats) => { link: string, challengeLine: string }}
  *   [deps.describeChallenge]  the round as a challenge link, and who won against a friend
+ * @param {(stats: import('../game/rushTypes.js').RushStats) => unknown} [deps.onRoundEnd]  the round just
+ *   finished, after the results show (the leaderboard); not awaited
  * @param {() => void} [deps.markPracticed]  remembers the practice is done
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: practice, a finished round
  * @returns {import('../game/rushTypes.js').RushHooks}
  */
 export function createGameHooks(deps) {
   const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
-  const { track = NO_TRACK, markPracticed = markPracticedInStorage } = deps;
+  const { track = NO_TRACK, markPracticed = markPracticedInStorage, onRoundEnd = NO_TRACK } = deps;
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
@@ -83,6 +85,7 @@ export function createGameHooks(deps) {
     onEnd(stats) {
       const { best, isNewBest } = record(stats.score);
       results.show({ ...stats, best, isNewBest, ...describeChallenge(stats) });
+      onRoundEnd(stats);
       sfx.play(isNewBest ? 'cheer' : 'beep');
       track(EVENTS.RUSH_FINISHED, { score: stats.score, hits: stats.hits });
     },

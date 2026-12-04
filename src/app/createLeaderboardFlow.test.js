@@ -82,14 +82,11 @@ describe('createLeaderboardFlow', () => {
 
   it('shows nothing for a round another round replaced while it waited', async () => {
     const firstSubmit = deferred();
-    const firstTop = deferred();
     const { flow, results, leaderboard } = setup();
     leaderboard.submit.mockReturnValueOnce(firstSubmit.promise);
-    leaderboard.top.mockReturnValueOnce(firstTop.promise);
     const first = flow.onRoundEnd({ score: 500, hits: 5 });
     await flow.onRoundEnd({ score: 600, hits: 6 });
     firstSubmit.resolve({ rank: 1, total: 1 });
-    firstTop.resolve(TOP);
     await first;
     expect(leaderboard.top).toHaveBeenCalledTimes(1); // only the second round asked
     expect(results.showLeaderboard).toHaveBeenCalledTimes(1);
@@ -100,7 +97,9 @@ describe('createLeaderboardFlow', () => {
     const firstTop = deferred();
     const { flow, results, leaderboard } = setup();
     leaderboard.top.mockReturnValueOnce(firstTop.promise);
-    const first = flow.onRoundEnd({ score: 500, hits: 1 }); // skips submit only if implausible; here plausible
+    const first = flow.onRoundEnd({ score: 500, hits: 5 });
+    await Promise.resolve(); // let the first round reach its top() request
+    await Promise.resolve();
     await flow.onRoundEnd({ score: 600, hits: 6 });
     firstTop.resolve(null);
     await first;

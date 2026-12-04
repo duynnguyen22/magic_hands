@@ -55,4 +55,12 @@ export const MESSAGES = Object.freeze({
   linkCopyFailed: 'Select the link and press Ctrl+C (⌘C on a Mac)',
   phoneGateGeneric: '🎄 Magic Hands needs a laptop or desktop with a webcam.',
   phoneGateEmailSubject: '🎄 Magic Hands: play this on my laptop',
+  /* Leaderboard */
+  leaderboardTitle: '🏆 Top 10',
+  leaderboardLoading: 'Loading the leaderboard…',
+  leaderboardError: 'Leaderboard unavailable right now',
+  /** @param {number} rank  @param {number} total */
+  leaderboardRank: (rank, total) => `You're #${rank} of ${total}`,
+  leaderboardKeyboard: 'Play with your hands to join the board ✋',
+  rerollName: '🎲',
 });

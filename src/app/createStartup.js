@@ -19,11 +19,13 @@ const NO_TRACK = () => {};
  *   deps.createTracker  loads the hand model, reporting the download's progress
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
- * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null }}
+ * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null,
+ *   isKeyboardOnly: () => boolean }}  `isKeyboardOnly`: true after keyboard play was chosen, until a camera starts
  */
 export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch, track = NO_TRACK }) {
   /** @type {import('../gestures/HandTracker.js').HandTracker | null} */
   let tracker = null;
+  let isKeyboardOnly = false;
 
   /** Camera + hand model. @returns {Promise<boolean>} false when it failed (the start screen says why) */
   async function startMagic() {
@@ -40,6 +42,7 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
       tracker = await createTracker({ onProgress });
       track(EVENTS.CAMERA_STARTED);
 
+      isKeyboardOnly = false;
       startScreen.hide();
       toast.show(MESSAGES.welcome);
       return true;
@@ -61,6 +64,7 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
   startScreen.onStartCard(startThen('cardStart'));
   startScreen.onStartGame(startThen('gameStart'));
   startScreen.onKeyboardOnly(() => {
+    isKeyboardOnly = true;
     track(EVENTS.KEYBOARD_ONLY);
     sfx.unlock();
     startScreen.hide();
@@ -68,5 +72,5 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
   });
 
   track(EVENTS.PAGE_OPENED);
-  return { getTracker: () => tracker };
+  return { getTracker: () => tracker, isKeyboardOnly: () => isKeyboardOnly };
 }

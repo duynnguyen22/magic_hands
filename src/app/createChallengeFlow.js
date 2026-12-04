@@ -20,10 +20,11 @@ const NO_TRACK = () => {};
  * @param {boolean} deps.gatePhone  true on a phone or tablet (see deviceGate.js)
  * @param {Pick<Clipboard, 'writeText'> | undefined} deps.clipboard  missing on insecure pages
  * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {() => string | null} [deps.getName]  the player's name for the link (none by default)
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
  */
 export function createChallengeFlow(deps) {
-  const { challenge, pageUrl, startScreen, results, track = NO_TRACK } = deps;
+  const { challenge, pageUrl, startScreen, results, track = NO_TRACK, getName = () => null } = deps;
   const banner = challenge ? MESSAGES.challengeBanner(challenge.name, challenge.score) : null;
   let lastLink = '';
 
@@ -48,7 +49,7 @@ export function createChallengeFlow(deps) {
      * @returns {{ link: string, challengeLine: string }}
      */
     describe({ score, seed }) {
-      lastLink = challengeUrl(pageUrl, { score, seed });
+      lastLink = challengeUrl(pageUrl, { score, seed, name: getName() });
       const outcome = challengeOutcome(score, challenge);
       const challengeLine = outcome ? MESSAGES.challengeResult[outcome](challenge.name, challenge.score) : '';
       return { link: lastLink, challengeLine };
