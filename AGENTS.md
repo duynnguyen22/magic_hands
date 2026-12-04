@@ -49,6 +49,7 @@ src/
     createChallengeFlow.js  Challenge links: start banner, replay the friend's seed, results link + copy, phone gate.
     deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
+    ambientMode.js          The backdrop's moving layer runs in free play only; createAmbientFlow feeds it a wrapped clock.
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
     HandTracker.js       Adapter: the ONLY file that knows MediaPipe's result format.
@@ -83,8 +84,11 @@ src/
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
-  effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors.
-  scene/               Stage (renderer/camera/lights/coords), environment (static backdrop), textures, shapes.
+  effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors,
+                       AmbientSky (aurora clock, ChimneySmoke, ShootingStar, twinkle clock; pure: smokePuff, shootingStarPath).
+  scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
+                       cabin, fairy lights, twinkling stars, moon), aurora, twinklePoints, textures, shapes;
+                       pure: hillProfile, fairyLights.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
                        Countdown, CardPreview, CardHud, GameHud, GameResults, PhoneGate.
   audio/Sfx.js         WebAudio synth + named sound recipes.
@@ -123,7 +127,7 @@ the same moments. A page opened from a challenge link (`?c=…`) replays that se
 G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
 ```
 
-Then every frame: `decor.update → card.update → game.update → gameHud.render → snow.update → items.update → bursts.update →
+Then every frame: `decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
 hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
@@ -243,6 +247,7 @@ photo has to be read in the same task.
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
+    `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`,
     plus `createActionHandler` (yard, card and game actions) and `createChallengeFlow`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
