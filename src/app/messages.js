@@ -63,4 +63,10 @@ export const MESSAGES = Object.freeze({
   leaderboardRank: (rank, total) => `You're #${rank} of ${total}`,
   leaderboardKeyboard: 'Play with your hands to join the board ✋',
   rerollName: '🎲',
+
+  /* Rating */
+  ratingQuestion: 'How was it?',
+  ratingThanks: 'Thanks! 💚',
+  /** Button aria-labels. */
+  ratingLabels: Object.freeze({ good: 'Loved it', ok: 'It was OK', bad: 'Not for me' }),
 });

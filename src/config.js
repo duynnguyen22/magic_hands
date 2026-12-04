@@ -202,6 +202,7 @@ export const EVENTS = Object.freeze({
   COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
   PRACTICE_DONE: 'practice_done',       // { skipped }
   QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
+  RATING_GIVEN: 'rating_given',         // { value: 'good' | 'ok' | 'bad' }, once per browser
 });
 
 /** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */
