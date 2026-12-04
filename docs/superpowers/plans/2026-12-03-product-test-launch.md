@@ -111,6 +111,10 @@ Goal: a first-time player on an unfamiliar laptop gets a gesture to work in unde
 - [ ] **Browser test pass (you).** On Chrome, Edge, Safari and Firefox, on your laptop and a borrowed Windows laptop,
   time a first-time person from Start to their first gesture, 3 times.
 
+## Week 3 tasks (Phase 3: leaderboard and rating)
+
+Detailed in [2026-12-04-phase3-leaderboard-rating.md](2026-12-04-phase3-leaderboard-rating.md).
+
 ## Daily rhythm
 
 - **Mon–Sat:**
