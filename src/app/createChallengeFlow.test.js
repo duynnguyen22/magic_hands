@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { EVENTS } from '../config.js';
 import { createChallengeFlow } from './createChallengeFlow.js';
 import { MESSAGES } from './messages.js';
 
@@ -13,12 +14,14 @@ function setup({ challenge = null, gatePhone = false, clipboard = { writeText: v
   const phoneGate = {
     show: vi.fn(), hide: vi.fn(), selectLink: vi.fn(),
     onCopy: (fn) => { handlers.gateCopy = fn; }, onPlayAnyway: (fn) => { handlers.playAnyway = fn; },
+    onEmail: (fn) => { handlers.gateEmail = fn; },
   };
+  const track = vi.fn();
   const toast = { show: vi.fn() };
   const flow = createChallengeFlow({
-    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast,
+    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast, track,
   });
-  return { flow, startScreen, results, phoneGate, toast, clipboard, handlers };
+  return { flow, startScreen, results, phoneGate, toast, clipboard, handlers, track };
 }
 
 describe('createChallengeFlow: the start screen and the round', () => {
@@ -94,5 +97,39 @@ describe('createChallengeFlow: the laptop-only screen', () => {
 
   it('stays hidden on a laptop', () => {
     expect(setup().phoneGate.show).not.toHaveBeenCalled();
+  });
+});
+
+describe('createChallengeFlow: funnel events', () => {
+  it("counts an opened challenge by its score, never the friend's name", () => {
+    expect(setup({ challenge: FRIEND }).track).toHaveBeenCalledWith(EVENTS.CHALLENGE_OPENED, { score: 840 });
+    expect(setup().track).not.toHaveBeenCalledWith(EVENTS.CHALLENGE_OPENED, expect.anything());
+  });
+
+  it('counts a phone that got the laptop-only screen', () => {
+    expect(setup({ challenge: FRIEND, gatePhone: true }).track)
+      .toHaveBeenCalledWith(EVENTS.PHONE_GATED, { challenged: true });
+    expect(setup().track).not.toHaveBeenCalledWith(EVENTS.PHONE_GATED, expect.anything());
+  });
+
+  it('counts a challenge sent from the results, copied or copied by hand', async () => {
+    const copied = setup();
+    copied.flow.describe({ score: 300, seed: 5 });
+    await copied.handlers.copy();
+    expect(copied.track).toHaveBeenCalledWith(EVENTS.CHALLENGE_SENT, { copied: true });
+
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refused = setup({ clipboard: { writeText: vi.fn(async () => { throw new Error('denied'); }) } });
+    refused.flow.describe({ score: 300, seed: 5 });
+    await refused.handlers.copy();
+    expect(refused.track).toHaveBeenCalledWith(EVENTS.CHALLENGE_SENT, { copied: false });
+  });
+
+  it('counts a link sent on from the laptop-only screen, by copy or email', async () => {
+    const { handlers, track } = setup({ gatePhone: true });
+    await handlers.gateCopy();
+    handlers.gateEmail();
+    expect(track).toHaveBeenCalledWith(EVENTS.GATE_LINK_SENT, { method: 'copy' });
+    expect(track).toHaveBeenCalledWith(EVENTS.GATE_LINK_SENT, { method: 'email' });
   });
 });

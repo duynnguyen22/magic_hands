@@ -144,3 +144,25 @@ export const CHALLENGE = Object.freeze({
   MAX_SCORE: 100_000,       // a link claiming more is tampered (a real round stays far below)
   NAME_MAX_CHARS: 24,       // longer names are cut
 });
+
+export const ANALYTICS = Object.freeze({
+  EVENTS_PATH: '/rest/v1/events', // the Supabase REST endpoint of the events table
+  NAME_MAX_CHARS: 40,             // the table's check on `name`
+});
+
+/**
+ * The funnel the product test counts (docs/superpowers/plans/2026-12-03-product-test-launch.md):
+ * page_opened → (phone_gated | camera_started) → first_gesture → rush_finished → challenge_sent → challenge_opened.
+ */
+export const EVENTS = Object.freeze({
+  PAGE_OPENED: 'page_opened',
+  PHONE_GATED: 'phone_gated',           // { challenged }
+  GATE_LINK_SENT: 'gate_link_sent',     // { method: 'copy' | 'email' }
+  CHALLENGE_OPENED: 'challenge_opened', // { score }
+  CAMERA_STARTED: 'camera_started',     // camera on and hand model loaded
+  CAMERA_FAILED: 'camera_failed',       // { reason: error name }
+  KEYBOARD_ONLY: 'keyboard_only',
+  FIRST_GESTURE: 'first_gesture',       // once per page
+  RUSH_FINISHED: 'rush_finished',       // { score, hits }
+  CHALLENGE_SENT: 'challenge_sent',     // { copied }
+});
