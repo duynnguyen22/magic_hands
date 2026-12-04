@@ -242,10 +242,13 @@ Files:
    - `async onRoundEnd({ score, hits })`:
      - If `!leaderboard.isEnabled`: `results.hideLeaderboard()`, then return.
      - Otherwise `results.showLeaderboardLoading(getName())`.
-     - Post with `leaderboard.submit({ name: getName(), score, hits })`, unless `isKeyboardOnly()`.
+     - Post with `leaderboard.submit({ name: getName(), score, hits })`, unless `isKeyboardOnly()` or
+       `!isPlausibleScore({ score, hits })` (from `game/maxScore.js`). The server would refuse it anyway, so skip the
+       request.
      - Then `const top = await leaderboard.top()`.
      - If `top === null`: `results.showLeaderboardError()`.
-     - Otherwise `results.showLeaderboard({ top, name, rank: placed?.rank ?? null, total: placed?.total ?? null, isKeyboard })`.
+     - Otherwise `results.showLeaderboard({ top, name, score, rank: placed?.rank ?? null, total: placed?.total ?? null, isKeyboard })`.
+       `score` lets the panel highlight your row.
      - **Stale guard:** if another `onRoundEnd` started while this one awaited, this one shows nothing. Use a
        round counter.
    - Tests use fakes for every case above, including the stale guard: two calls, the first one's promises
@@ -304,7 +307,7 @@ Files:
 - `src/ui/index.js` (a new barrel), `src/main.js`, `AGENTS.md`.
 
 1. `GameResults` gets new parts, found by `data-stat` like the existing ones, and these methods:
-   - `showLeaderboardLoading(name)`, `showLeaderboard({ top, name, rank, total, isKeyboard })`,
+   - `showLeaderboardLoading(name)`, `showLeaderboard({ top, name, score, rank, total, isKeyboard })`,
      `showLeaderboardError()`, `hideLeaderboard()`.
    - `setName(name)` and `onRerollName(fn)`.
    - `showRating()`, `hideRating()`, `thankRating()`, and `onRate(fn)`, which calls `fn('good' | 'ok' | 'bad')`.
