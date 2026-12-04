@@ -1,16 +1,75 @@
+import { LeaderboardPanel } from './LeaderboardPanel.js';
+
 /** Parts of the panel, found by their `data-stat` attribute inside the root. */
 const PARTS = Object.freeze([
   'score', 'best', 'hits', 'bestStreak', 'newBest', 'playAgain', 'back', 'challenge', 'link', 'copyLink',
+  'ratingRow', 'ratingQuestion', 'ratingButtons', 'ratingThanks',
 ]);
 
 /** Gesture Rush end-of-round panel: score, best, hits, longest streak, the challenge; Play again / Back. */
 export class GameResults {
   #els;
+  #board;
 
-  /** @param {HTMLElement} root  panel whose parts carry `data-stat="score"`, `"best"`, … */
-  constructor(root) {
+  /**
+   * @param {HTMLElement} root  panel whose parts carry `data-stat="score"`, `"best"`, …
+   * @param {Record<string, any>} labels
+   *   leaderboard and rating texts from MESSAGES (`ratingQuestion`, `ratingThanks`, `ratingLabels`, plus the
+   *   leaderboard ones LeaderboardPanel reads)
+   */
+  constructor(root, labels) {
     this.#els = { root };
     PARTS.forEach((name) => { this.#els[name] = root.querySelector(`[data-stat="${name}"]`); });
+    this.#board = new LeaderboardPanel(root, labels);
+    this.#els.ratingQuestion.textContent = labels.ratingQuestion;
+    this.#els.ratingThanks.textContent = labels.ratingThanks;
+    this.#els.ratingButtons.querySelectorAll('[data-rate]').forEach((button) => {
+      button.setAttribute('aria-label', labels.ratingLabels[button.dataset.rate]);
+    });
+  }
+
+  /** @param {string} name */
+  showLeaderboardLoading(name) { this.#board.showLoading(name); }
+
+  /** @param {Parameters<LeaderboardPanel['show']>[0]} r  top rows, your name/score, rank, total, keyboard flag */
+  showLeaderboard(r) { this.#board.show(r); }
+
+  showLeaderboardError() { this.#board.showError(); }
+
+  hideLeaderboard() { this.#board.hide(); }
+
+  /** @param {string} name  the player's name shown above the list */
+  setName(name) { this.#board.setName(name); }
+
+  /** @param {() => void} fn  called when the dice button is clicked */
+  onRerollName(fn) { this.#board.onRerollName(fn); }
+
+  /** Shows the rating question with its buttons and no thanks line. */
+  showRating() {
+    this.#els.ratingButtons.hidden = false;
+    this.#els.ratingQuestion.hidden = false;
+    this.#els.ratingThanks.hidden = true;
+    this.#els.ratingRow.hidden = false;
+  }
+
+  /** Swaps the question and buttons for the thanks line. */
+  thankRating() {
+    this.#els.ratingButtons.hidden = true;
+    this.#els.ratingQuestion.hidden = true;
+    this.#els.ratingThanks.hidden = false;
+    this.#els.ratingRow.hidden = false;
+  }
+
+  hideRating() {
+    this.#els.ratingRow.hidden = true;
+  }
+
+  /** @param {(answer: 'good' | 'ok' | 'bad') => void} fn  one delegated click listener on the buttons */
+  onRate(fn) {
+    this.#els.ratingButtons.addEventListener('click', (event) => {
+      const answer = event.target.closest?.('[data-rate]')?.dataset.rate;
+      if (answer) fn(answer);
+    });
   }
 
   /**

@@ -95,6 +95,25 @@
         <div>Hits <b data-stat="hits">0</b></div>
         <div>Longest streak <b data-stat="bestStreak">0</b></div>
       </div>
+      <section id="game-board" data-stat="lbSection" hidden>
+        <h3 data-stat="lbTitle"></h3>
+        <div class="board-name">
+          <span data-stat="lbName"></span>
+          <button type="button" data-stat="lbReroll" class="board-reroll"></button>
+        </div>
+        <ol data-stat="lbList"></ol>
+        <p class="board-rank" data-stat="lbRank" hidden></p>
+        <p class="board-status" data-stat="lbStatus" hidden></p>
+      </section>
+      <div class="rating" data-stat="ratingRow" hidden>
+        <span data-stat="ratingQuestion"></span>
+        <span class="rating-buttons" data-stat="ratingButtons">
+          <button type="button" data-rate="good">😀</button>
+          <button type="button" data-rate="ok">😐</button>
+          <button type="button" data-rate="bad">🙁</button>
+        </span>
+        <span data-stat="ratingThanks" hidden></span>
+      </div>
       <div class="share-link">
         <input id="game-link" data-stat="link" readonly aria-label="Link to this round">
         <button id="game-copy" data-stat="copyLink" type="button">🔗 Challenge a friend</button>
