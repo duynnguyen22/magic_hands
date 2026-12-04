@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEADERBOARD, PLAYER_NAMES } from '../src/config.js';
+import { PRESET_NAME_PATTERN } from '../src/app/playerName.js';
 import { scoreBounds } from '../src/game/maxScore.js';
 
 const SQL_PATH = new URL('./migrations/20261204000000_leaderboard.sql', import.meta.url);
@@ -41,5 +42,11 @@ describe('leaderboard migration stays in sync with the JS config', () => {
     expect(sqlInteger(sql, 'max_per_hit')).toBe(maxPerHit);
     expect(sqlInteger(sql, 'max_bonuses')).toBe(maxBonuses);
     expect(sqlInteger(sql, 'bonus_extra')).toBe(bonusExtra);
+  });
+
+  it('checks names with the same pattern as playerName.js', () => {
+    const match = /regexp_match\(p_name, '([^']*)'\)/.exec(readSql());
+    expect(match, 'regexp_match call').not.toBeNull();
+    expect(match[1]).toBe(PRESET_NAME_PATTERN);
   });
 });

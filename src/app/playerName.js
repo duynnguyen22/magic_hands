@@ -3,8 +3,13 @@ import { PLAYER_NAMES } from '../config.js';
 /** localStorage key for the player's leaderboard name. */
 const STORAGE_KEY = 'magicHands.playerName';
 
-/** Shape of a preset name: "<Adjective> <Noun> <1-99>"; the word lists and the cap are checked separately. */
-const PRESET_NAME_REGEX = /^([A-Za-z]+) ([A-Za-z]+) ([1-9][0-9]?)$/;
+/**
+ * Shape of a preset name: "<Adjective> <Noun> <1-99>"; the word lists and the cap are checked separately.
+ * Exported as a string so the Supabase migration's copy can be compared with it in a test.
+ */
+export const PRESET_NAME_PATTERN = '^([A-Za-z]+) ([A-Za-z]+) ([1-9][0-9]?)$';
+
+const PRESET_NAME_REGEX = new RegExp(PRESET_NAME_PATTERN);
 
 /** Picks an index in 0..length-1 from rng (clamped in case rng returns 1). */
 function pickIndex(rng, length) {
