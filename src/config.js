@@ -93,6 +93,22 @@ export const MEDIAPIPE = Object.freeze({
  */
 export const CAMERA = Object.freeze({ WIDTH: 1280, HEIGHT: 720 });
 
+/**
+ * Quality steps for slow laptops (integrated GPUs): when the frame rate stays low, step down one
+ * level, never back up (app/QualityGovernor). Level 0 is the full look.
+ */
+export const QUALITY = Object.freeze({
+  MIN_FPS: 24,           // slower than this …
+  SLOW_HOLD_S: 3,        // … for this long → one level down
+  EMA_WEIGHT: 0.1,       // how fast the smoothed frame time follows each new frame (0..1)
+  MAX_SAMPLE_S: 0.25,    // longer frames are stalls (model load, tab switch), not slowness: ignored
+  LEVELS: Object.freeze([
+    Object.freeze({ PIXEL_RATIO: 2, SNOW: 1, DETECT_EVERY: 1 }),
+    Object.freeze({ PIXEL_RATIO: 1.25, SNOW: 0.6, DETECT_EVERY: 1 }),
+    Object.freeze({ PIXEL_RATIO: 1, SNOW: 0.35, DETECT_EVERY: 2 }), // hand detection every other frame
+  ]),
+});
+
 /** Longest frame step the simulation accepts (s), so a stalled tab doesn't teleport things. */
 export const MAX_FRAME_DT = 0.05;
 

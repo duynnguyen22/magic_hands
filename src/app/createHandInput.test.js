@@ -66,3 +66,13 @@ describe('createHandInput', () => {
     expect(deps.cursors.set).toHaveBeenCalledWith([]);
   });
 });
+
+describe('createHandInput: quality', () => {
+  it('reads the camera only every Nth frame when told to', () => {
+    const detect = vi.fn(() => FRAME);
+    const { input } = setup({ tracker: { detect } });
+    input.setDetectEvery(2);
+    for (let now = 1; now <= 6; now++) input.update(now);
+    expect(detect).toHaveBeenCalledTimes(3);
+  });
+});
