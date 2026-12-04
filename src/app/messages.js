@@ -7,6 +7,13 @@ export const MESSAGES = Object.freeze({
   decorNotYet: (emoji) => `Not yet, place the ${emoji} first`,
   askingCamera: '📷 Asking for your camera…',
   loadingModel: '🧝 Waking up the elves (loading hand model)…',
+  /** @param {number} percent */
+  loadingModelProgress: (percent) => `🧝 Waking up the elves (loading hand model)… ${percent}%`,
+  coach: Object.freeze({
+    showHand: "✋ Hold one hand up, palm to the camera, about an arm's length away",
+    tryGesture: '✊ Now hold one pose still for a second, like a fist',
+    tooDark: "💡 It's a bit dark for the camera: turn on a light or face a window",
+  }),
   melt: ['Global warming! 🫠', 'Everything is melting!! 🫠', 'Spring came early… 🌷'],
   nothingToMelt: 'Nothing to melt… 🤷',
   blizzard: 'BLIZZARD! ❄️🌬️❄️',

@@ -2,6 +2,7 @@
 @import './card-mode.css'; /* Card Mode: camera background, card window, hint, picker */
 @import './game-mode.css'; /* Gesture Rush: board, target card, results */
 @import './challenge.css'; /* Challenge links: start banner, results link, laptop-only screen */
+@import './coach.css'; /* First 30 s: the coaching line */
 
 * { box-sizing: border-box; }
 

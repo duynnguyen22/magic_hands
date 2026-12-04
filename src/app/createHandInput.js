@@ -16,15 +16,18 @@ import { EVENTS } from '../config.js';
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
  * @param {Pick<import('../net/createEventLog.js').EventLog, 'once'>} deps.events
  * @param {() => import('../gestures/HandTracker.js').HandTracker | null} deps.getTracker
- * @returns {{ update: (now: number) => void }}
+ * @returns {{ update: (now: number) => { hands: number, fired: boolean } | null }}
  */
 export function createHandInput(deps) {
   const { video, overlay, interpreter, cursors, stage, card, picker, label, dispatch, events } = deps;
   return {
-    /** Reads one camera frame. @param {number} now ms, the clock MediaPipe's video mode needs */
+    /**
+     * Reads one camera frame. @param {number} now ms, the clock MediaPipe's video mode needs
+     * @returns {{ hands: number, fired: boolean } | null} for the coach; null when there was no new frame
+     */
     update(now) {
       const frame = deps.getTracker()?.detect(video, now);
-      if (!frame) return;
+      if (!frame) return null;
       overlay.draw(frame);
       const result = interpreter.update(frame, now);
       // From card complete until the preview closes, poses must not spawn anything or show up in the photo.
@@ -34,6 +37,7 @@ export function createHandInput(deps) {
       if (result.actions.length > 0) events.once(EVENTS.FIRST_GESTURE);
       // The layout picker is a dialog: poses made while reading it must not fill the card behind it.
       if (card.acceptsGestures && !picker.isOpen) result.actions.forEach((action) => dispatch(action));
+      return { hands: frame.hands.length, fired: result.actions.length > 0 };
     },
   };
 }
