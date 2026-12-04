@@ -31,6 +31,8 @@ No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `
 ```
 src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
+  insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
+                       scrubbed of query/hash by app/scrubInsightsEvent (a challenge link carries a name).
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
   style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
@@ -247,7 +249,7 @@ photo has to be read in the same task.
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
-    `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`,
+    `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     plus `createActionHandler` (yard, card and game actions) and `createChallengeFlow`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
