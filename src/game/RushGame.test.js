@@ -216,3 +216,72 @@ describe('RushGame seeds: a challenge replays the same targets', () => {
     expect(g.seed).toBe(7);
   });
 });
+
+describe('RushGame: practice before the first round', () => {
+  const PRACTICE_RULES = { ...RULES, PRACTICE_ITEMS: ['tree', 'snowman'] };
+  let p;
+  let practice;
+
+  beforeEach(() => {
+    practice = { onPractice: [], onPracticeHit: [], onPracticeEnd: [] };
+    const hooks = { ...recordingHooks(), ...Object.fromEntries(Object.keys(practice).map((k) => [k, (a) => practice[k].push(a)])) };
+    p = new RushGame({ hooks, rules: PRACTICE_RULES, makeRng: () => () => 0.5 });
+  });
+
+  it('asks for each practice item in turn, untimed, before the countdown', () => {
+    p.start(7, { practice: true });
+    expect(p.phase).toBe('practice');
+    expect(p.isActive).toBe(true);
+    expect(p.acceptsActions).toBe(true);
+    expect(practice.onPractice).toEqual([{ target: { kind: 'item', item: 'tree', isBonus: false }, step: 1, total: 2 }]);
+    p.update(30);
+    expect(p.phase).toBe('practice'); // no clock: take your time
+  });
+
+  it('moves on when the gesture matches and shrugs off the wrong one', () => {
+    p.start(7, { practice: true });
+    expect(p.offerAction(spawn('candy'))).toBe('ignored');
+    expect(calls.onWrong).toEqual([]);
+    expect(p.offerAction(spawn('tree'))).toBe('hit');
+    expect(practice.onPracticeHit).toEqual([{ target: { kind: 'item', item: 'tree', isBonus: false }, at: AT }]);
+    expect(practice.onPractice.at(-1)).toMatchObject({ target: { item: 'snowman' }, step: 2, total: 2 });
+    expect(p.score).toBe(0);
+  });
+
+  it('starts the countdown after the last practice item', () => {
+    p.start(7, { practice: true });
+    p.offerAction(spawn('tree'));
+    p.offerAction(spawn('snowman'));
+    expect(practice.onPracticeEnd).toEqual([{ skipped: false }]);
+    expect(p.phase).toBe('countdown');
+    expect(calls.onCountdown).toEqual([3]);
+  });
+
+  it('can be skipped straight to the countdown', () => {
+    p.start(7, { practice: true });
+    p.skipPractice();
+    expect(practice.onPracticeEnd).toEqual([{ skipped: true }]);
+    expect(p.phase).toBe('countdown');
+    p.skipPractice(); // nothing to skip any more
+    expect(practice.onPracticeEnd).toHaveLength(1);
+  });
+
+  it('asks for the same round targets as without practice, so challenges stay fair', () => {
+    const targets = (withPractice) => {
+      const seen = [];
+      const game = new RushGame({ hooks: { onTarget: ({ target }) => seen.push(target.item) }, rules: PRACTICE_RULES });
+      game.start(1234, { practice: withPractice });
+      if (withPractice) game.skipPractice();
+      game.update(1); game.update(1); game.update(1);
+      for (let i = 0; i < 5; i++) game.offerAction(spawn(game.target.item));
+      return seen;
+    };
+    expect(targets(true)).toEqual(targets(false));
+  });
+
+  it('plays as before when no practice is asked for', () => {
+    p.start(7);
+    expect(p.phase).toBe('countdown');
+    expect(practice.onPractice).toEqual([]);
+  });
+});

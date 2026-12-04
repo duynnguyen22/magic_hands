@@ -119,6 +119,7 @@ export const GAME = Object.freeze({
   COUNTDOWN_FROM: 3,        // 3-2-1 before the round
   STEP_S: 1,                // seconds per countdown number
   ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
+  PRACTICE_ITEMS: Object.freeze(['tree', 'snowman', 'gift']), // untimed targets before a browser's first round
   BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // bonus targets: hand heart, wipe
   BONUS_CHANCE: 0.15,       // chance a new target is a bonus
   BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
