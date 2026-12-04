@@ -83,6 +83,34 @@ whether desktop-only is a dealbreaker.
       previews in Zalo, Messenger, Slack and iMessage.
 - [ ] Dec 9: the milestone demo on two laptops plus one phone, then merge.
 
+## Week 2 tasks (Phase 2: any laptop, first 30 s)
+
+Goal: a first-time player on an unfamiliar laptop gets a gesture to work in under 30 s.
+
+- [ ] **Load progress.** Fetch the hand model ourselves, alongside the WASM, and show "Loading hand model… 45%"
+  on the start screen. Pure `net/readWithProgress.js` with tests.
+- [ ] **"Show me your hand" coaching.** A pure `gestures/HandCoach.js` state machine with tests.
+  - No hand seen for 4 s: "Hold one hand up, palm to the camera, an arm's length away".
+  - A hand is seen but no gesture fires for 5 s: "Make a fist ✊ and hold it for a moment".
+  - The hint stops for good once the first gesture fires.
+  - Event: `coach_shown {hint}`.
+- [ ] **Low-light hint.** Sample the camera into a tiny canvas once a second. A pure `input/meanLuma.js` with tests
+  measures how bright it is. When the room is too dark and no gesture has fired, the coach says "It's a bit
+  dark: turn on a light or face a window".
+- [ ] **Practice before the first Rush.** The first round on a browser starts with 3 untimed targets (✋ 🎄, ✊ ⛄,
+  👍 🎁), then the 3-2-1 countdown.
+  - A Skip button and Esc leave the practice.
+  - The `practice` phase lives in `RushGame`, with tests.
+  - Practice is marked done in localStorage.
+  - Event: `practice_done {skipped}`.
+- [ ] **Quality for integrated GPUs.** A pure `app/qualityGovernor.js` with tests watches the frame time. If it
+  stays under 24 fps for 3 s, it steps down one level, at most 2 times, and never back up:
+  - Level 1: pixel ratio 1.25 and 60% of the snow.
+  - Level 2: pixel ratio 1, 35% of the snow, and hand detection every other frame.
+  - Event: `quality_lowered {level, fps}`.
+- [ ] **Browser test pass (you).** On Chrome, Edge, Safari and Firefox, on your laptop and a borrowed Windows laptop,
+  time a first-time person from Start to their first gesture, 3 times.
+
 ## Daily rhythm
 
 - **Mon–Sat:**

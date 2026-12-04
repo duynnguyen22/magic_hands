@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EVENTS } from '../config.js';
+import { MESSAGES } from './messages.js';
 import { createStartup } from './createStartup.js';
 
 /** Fake start screen and camera; returns the start-screen handlers and the recorded events. */
-function setup({ startCamera = vi.fn(async () => ({})) } = {}) {
+function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(async () => ({})) } = {}) {
   const handlers = {};
   const startScreen = {
     onStart: (fn) => { handlers.start = fn; }, onStartCard: (fn) => { handlers.card = fn; },
@@ -14,9 +15,9 @@ function setup({ startCamera = vi.fn(async () => ({})) } = {}) {
   createStartup({
     startScreen, toast: { show: vi.fn() }, sfx: { unlock: vi.fn() },
     dom: { video: {}, bgVideo: {}, cam: { classList: { add: vi.fn() } } },
-    startCamera, createTracker: vi.fn(async () => ({})), dispatch: vi.fn(), track,
+    startCamera, createTracker, dispatch: vi.fn(), track,
   });
-  return { handlers, track };
+  return { handlers, track, startScreen };
 }
 
 describe('createStartup: funnel events', () => {
@@ -43,5 +44,19 @@ describe('createStartup: funnel events', () => {
     const { handlers, track } = setup();
     handlers.keyboard();
     expect(track).toHaveBeenCalledWith(EVENTS.KEYBOARD_ONLY);
+  });
+});
+
+describe('createStartup: load progress', () => {
+  it('shows how much of the hand model has downloaded', async () => {
+    const createTracker = vi.fn(async ({ onProgress }) => {
+      onProgress(0.456);
+      onProgress(1);
+      return {};
+    });
+    const { handlers, startScreen } = setup({ createTracker });
+    await handlers.start();
+    expect(startScreen.setStatus).toHaveBeenCalledWith(MESSAGES.loadingModelProgress(46));
+    expect(startScreen.setStatus).toHaveBeenCalledWith(MESSAGES.loadingModelProgress(100));
   });
 });

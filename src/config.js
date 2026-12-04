@@ -165,4 +165,23 @@ export const EVENTS = Object.freeze({
   FIRST_GESTURE: 'first_gesture',       // once per page
   RUSH_FINISHED: 'rush_finished',       // { score, hits }
   CHALLENGE_SENT: 'challenge_sent',     // { copied }
+  COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
+  PRACTICE_DONE: 'practice_done',       // { skipped }
+  QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
+});
+
+/** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */
+export const COACH = Object.freeze({
+  NO_HAND_MS: 4000,      // no hand seen this long → "hold one hand up"
+  NO_GESTURE_MS: 5000,   // a hand seen this long without a gesture → "hold a pose still"
+  DARK_AFTER_MS: 2000,   // give the webcam's auto-exposure this long before calling the room dark
+});
+
+/** Room brightness from the camera (input/lightLevel), 0..255 luma. */
+export const LIGHT = Object.freeze({
+  SAMPLE_MS: 1000,       // read the camera's brightness this often
+  SAMPLE_W: 32,          // into a canvas this small (enough for an average)
+  SAMPLE_H: 18,
+  DARK_BELOW: 50,        // darker than this → the low-light hint …
+  LIGHT_ABOVE: 65,       // … which stays until it's brighter than this (no flicker at the edge)
 });
