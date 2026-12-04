@@ -60,7 +60,7 @@ src/
     practiceFlag.js         This browser did the Rush practice (blocked storage counts as done).
     createLeaderboardFlow.js Round end → submit a plausible camera-play score, then the top 10 + rank (or an error line).
     createRatingFlow.js     The 2-tap rating, once per browser; rating_given.
-    playerName.js           Pure: random preset name (Adjective Animal), stored name, reroll; isPresetName.
+    playerName.js           Pure: random preset name ("Adjective Noun 1-99"), stored name, reroll; isPresetName.
     browserFlag.js          One "this browser did X" flag in localStorage (blocked storage counts as done); ratingFlag.js
                             and practiceFlag.js are the rating and practice flags on top of it.
     ambientMode.js          The backdrop's moving layer runs in free play only; createAmbientFlow feeds it a wrapped clock.
