@@ -1,8 +1,13 @@
+import { EVENTS } from '../config.js';
 import { MESSAGES } from './messages.js';
+
+/** Without an event log, nothing is counted. */
+const NO_TRACK = () => {};
 
 /**
  * Start-screen wiring: camera + hand model on Start (or straight into a mode), or
- * keyboard-only play. The tracker is created here and read by the frame loop.
+ * keyboard-only play. The tracker is created here and read by the frame loop. Counts the funnel's
+ * first steps: the page opened, then a camera that started or failed, or keyboard-only play.
  *
  * @param {object} deps
  * @param {import('../ui/StartScreen.js').StartScreen} deps.startScreen
@@ -12,9 +17,10 @@ import { MESSAGES } from './messages.js';
  * @param {(video: HTMLVideoElement) => Promise<MediaStream>} deps.startCamera
  * @param {() => Promise<import('../gestures/HandTracker.js').HandTracker>} deps.createTracker
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
+ * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
  * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null }}
  */
-export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch }) {
+export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch, track = NO_TRACK }) {
   /** @type {import('../gestures/HandTracker.js').HandTracker | null} */
   let tracker = null;
 
@@ -30,12 +36,14 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
 
       startScreen.setStatus(MESSAGES.loadingModel);
       tracker = await createTracker();
+      track(EVENTS.CAMERA_STARTED);
 
       startScreen.hide();
       toast.show(MESSAGES.welcome);
       return true;
     } catch (err) {
       console.error(err);
+      track(EVENTS.CAMERA_FAILED, { reason: err?.name || 'Error' }); // the name only: messages can carry details
       startScreen.setStatus(`😿 ${err.message || err}`);
       startScreen.setBusy(false);
       return false;
@@ -51,10 +59,12 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
   startScreen.onStartCard(startThen('cardStart'));
   startScreen.onStartGame(startThen('gameStart'));
   startScreen.onKeyboardOnly(() => {
+    track(EVENTS.KEYBOARD_ONLY);
     sfx.unlock();
     startScreen.hide();
     toast.show(MESSAGES.keyboardWelcome);
   });
 
+  track(EVENTS.PAGE_OPENED);
   return { getTracker: () => tracker };
 }

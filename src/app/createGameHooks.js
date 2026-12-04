@@ -1,4 +1,4 @@
-import { GAME } from '../config.js';
+import { EVENTS, GAME } from '../config.js';
 import { MESSAGES } from './messages.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
 import { pick } from '../utils/math.js';
@@ -6,6 +6,8 @@ import { recordScore } from './bestScore.js';
 
 /** Sound for a bonus hit; the handler kept the effect quiet so the game owns the feedback. */
 const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
+/** Without an event log, nothing is counted. */
+const NO_TRACK = () => {};
 /** Results without challenge links (the default when none are wired). */
 const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
 
@@ -26,10 +28,12 @@ const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
  * @param {(score: number) => { best: number, isNewBest: boolean }} [deps.record]  saves the best score
  * @param {(stats: import('../game/RushGame.js').RushStats) => { link: string, challengeLine: string }}
  *   [deps.describeChallenge]  the round as a challenge link, and who won against a friend
+ * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: a finished round
  * @returns {import('../game/RushGame.js').RushHooks}
  */
 export function createGameHooks(deps) {
   const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
+  const { track = NO_TRACK } = deps;
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
@@ -65,6 +69,7 @@ export function createGameHooks(deps) {
       const { best, isNewBest } = record(stats.score);
       results.show({ ...stats, best, isNewBest, ...describeChallenge(stats) });
       sfx.play(isNewBest ? 'cheer' : 'beep');
+      track(EVENTS.RUSH_FINISHED, { score: stats.score, hits: stats.hits });
     },
   };
 }
