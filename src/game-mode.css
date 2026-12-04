@@ -48,6 +48,22 @@ body.card-mode #game-btn { display: none; }
   white-space: nowrap;
 }
 #game-streak { opacity: 0.5; transition: opacity 0.2s; }
+
+/* Practice before the first round: no score, clock or timer bar; a Skip button under the target */
+#game-hud.practice .game-stats,
+#game-hud.practice .game-bar { display: none; }
+#game-skip {
+  pointer-events: auto; /* the board ignores the mouse; this button must not */
+  padding: 8px 18px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(10, 15, 40, 0.72);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+#game-skip:hover { border-color: #ffd23f; color: #ffd23f; }
 #game-streak.hot { opacity: 1; color: #ffb347; }
 
 #game-target {

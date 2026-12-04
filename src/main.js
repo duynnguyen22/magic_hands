@@ -56,6 +56,7 @@ import { createCoachFlow } from './app/createCoachFlow.js';
 import { HandCoach } from './gestures/HandCoach.js';
 import { createLightMeter } from './input/lightMeter.js';
 import { CoachHint } from './ui/CoachHint.js';
+import { hasPracticed } from './app/practiceFlag.js';
 import { MESSAGES } from './app/messages.js';
 
 const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
@@ -122,7 +123,7 @@ const cardFlow = createCardFlow({
 /* ---------- Gesture Rush ---------- */
 const gameHud = new GameHud({
   body: document.body, button: $('game-btn'), board: $('game-hud'),
-  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton },
+  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton, skip: MESSAGES.skipPracticeButton },
 });
 const results = new GameResults($('game-results'));
 const challengeFlow = createChallengeFlow({
@@ -155,10 +156,11 @@ const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twin
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
-  challengeSeed: challengeFlow.challengeSeed,
+  challengeSeed: challengeFlow.challengeSeed, needsPractice: () => !hasPracticed(),
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
+gameHud.onSkip(() => dispatch({ type: 'gameSkipPractice' }));
 results.onBack(() => dispatch({ type: 'gameExit' }));
 hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'cardExit' }));
 hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));

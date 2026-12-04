@@ -20,6 +20,7 @@ const BOARD_HTML = `
     <div id="game-target-gesture"></div>
     <div class="game-bar"><div id="game-bar-fill"></div></div>
   </div>
+  <button id="game-skip" type="button" hidden></button>
   <div id="game-pops"></div>`;
 
 /** Target-card animation classes; only one may be set, or the later CSS rule wins over the other. */
@@ -43,7 +44,8 @@ export class GameHud {
 
   /**
    * @param {{ body: HTMLElement, button: HTMLButtonElement, board: HTMLElement,
-   *   labels: { play: string, exit: string } }} els  `board` is filled with the stats and target card
+   *   labels: { play: string, exit: string, skip: string } }} els  `board` is filled with the stats,
+   *   the target card and the practice's Skip button
    */
   constructor({ body, button, board, labels }) {
     board.innerHTML = BOARD_HTML;
@@ -52,7 +54,9 @@ export class GameHud {
       body, button, board, score: part('game-score'), streak: part('game-streak'), time: part('game-time'),
       target: part('game-target'), label: part('game-target-label'), emoji: part('game-target-emoji'),
       gesture: part('game-target-gesture'), bar: part('game-bar-fill'), pops: part('game-pops'),
+      skip: part('game-skip'),
     };
+    this.#els.skip.textContent = labels.skip;
     this.#labels = labels;
   }
 
@@ -68,6 +72,12 @@ export class GameHud {
     // Hiding cancels the "+N" animations, so their animationend never comes: drop them here
     // or they would replay when the board shows again.
     if (!visible) this.#els.pops.replaceChildren();
+  }
+
+  /** Practice: no score, clock or timer bar, and a Skip button. @param {boolean} on */
+  setPractice(on) {
+    this.#els.board.classList.toggle('practice', on);
+    this.#els.skip.hidden = !on;
   }
 
   /**
@@ -116,6 +126,11 @@ export class GameHud {
   /** @param {() => void} fn */
   onButton(fn) {
     this.#els.button.addEventListener('click', fn);
+  }
+
+  /** @param {() => void} fn  the practice's Skip button */
+  onSkip(fn) {
+    this.#els.skip.addEventListener('click', fn);
   }
 
   #write(key, text) {

@@ -34,6 +34,11 @@ export const MESSAGES = Object.freeze({
   exitGameButton: '✖ Exit game',
   gameGo: 'Go! 🎯',
   gameMake: 'Make a',
+  /** @param {number} step  @param {number} total */
+  practiceLabel: (step, total) => `Practice ${step}/${total}: make a`,
+  practiceStart: 'Quick practice first 🎓',
+  practiceHit: '✓',
+  skipPracticeButton: 'Skip practice ⏭',
   gameBonus: 'BONUS ×3',
   gameWrong: ['Oops! Streak lost 🙈', 'Not that one! 😅', 'Wrong gesture 👀'],
   gameTimeout: ['Too slow! ⏰', 'Missed it! 💨'],

@@ -99,7 +99,7 @@ Goal: a first-time player on an unfamiliar laptop gets a gesture to work in unde
   dark: turn on a light or face a window".
 - [ ] **Practice before the first Rush.** The first round on a browser starts with 3 untimed targets (✋ 🎄, ✊ ⛄,
   👍 🎁), then the 3-2-1 countdown.
-  - A Skip button and Esc leave the practice.
+  - A Skip button jumps to the countdown; Esc leaves the game as usual.
   - The `practice` phase lives in `RushGame`, with tests.
   - Practice is marked done in localStorage.
   - Event: `practice_done {skipped}`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME } from '../config.js';
-import { pickTarget } from './rushTargets.js';
+import { itemTarget, matchesTarget, pickTarget } from './rushTargets.js';
 
 /** rng that returns the given values in turn, then repeats the last. */
 const seq = (...values) => {
@@ -55,5 +55,14 @@ describe('pickTarget', () => {
   it('allows a blizzard target once that cooldown is over', () => {
     const rested = { previous: null, elapsedS: 30, lastBonusS: -Infinity, lastBlizzardS: 30 - GAME.BLIZZARD_REST_S };
     expect(pickTarget({ ...rested, rng: seq(BONUS, PICK_BLIZZARD) }).kind).toBe('blizzard');
+  });
+});
+
+describe('matchesTarget', () => {
+  it('matches an item target by the spawned item, and a bonus by its move', () => {
+    expect(matchesTarget(itemTarget('tree'), { type: 'spawn', item: 'tree' })).toBe(true);
+    expect(matchesTarget(itemTarget('tree'), { type: 'spawn', item: 'gift' })).toBe(false);
+    expect(matchesTarget({ kind: 'hearts', item: null, isBonus: true }, { type: 'hearts' })).toBe(true);
+    expect(matchesTarget({ kind: 'hearts', item: null, isBonus: true }, { type: 'blizzard' })).toBe(false);
   });
 });
