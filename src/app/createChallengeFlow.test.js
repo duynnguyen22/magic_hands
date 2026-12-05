@@ -7,7 +7,7 @@ const PAGE = 'https://magic.test/?c=840-1&n=Lan';
 const FRIEND = { score: 840, seed: 1, name: 'Lan' };
 
 /** Fakes that record what the flow asks of the screens. */
-function setup({ challenge = null, gatePhone = false, clipboard = { writeText: vi.fn(async () => {}) } } = {}) {
+function setup({ challenge = null, getName, gatePhone = false, clipboard = { writeText: vi.fn(async () => {}) } } = {}) {
   const handlers = {};
   const startScreen = { showChallenge: vi.fn() };
   const results = { onCopyLink: (fn) => { handlers.copy = fn; }, selectLink: vi.fn() };
@@ -19,7 +19,7 @@ function setup({ challenge = null, gatePhone = false, clipboard = { writeText: v
   const track = vi.fn();
   const toast = { show: vi.fn() };
   const flow = createChallengeFlow({
-    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast, track,
+    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast, track, getName,
   });
   return { flow, startScreen, results, phoneGate, toast, clipboard, handlers, track };
 }
@@ -48,6 +48,27 @@ describe('createChallengeFlow: the results', () => {
       challengeLine: MESSAGES.challengeResult.won('Lan', 840),
     });
     expect(flow.describe({ score: 100, seed: 1 }).challengeLine).toBe(MESSAGES.challengeResult.lost('Lan', 840));
+  });
+
+  it("puts the player's name in the link", () => {
+    const { flow } = setup({ getName: () => 'Bao' });
+    expect(flow.describe({ score: 300, seed: 5 }).link).toContain('n=Bao');
+  });
+
+  it('relinks the last round with the current name, and copies that link', async () => {
+    let name = 'Bao';
+    const { flow, clipboard, handlers } = setup({ getName: () => name });
+    flow.describe({ score: 300, seed: 5 });
+    name = 'Mai';
+    const link = flow.relink();
+    expect(link).toContain('n=Mai');
+    expect(link).toContain('c=300-5');
+    await handlers.copy();
+    expect(clipboard.writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('has nothing to relink before a round', () => {
+    expect(setup({ getName: () => 'Bao' }).flow.relink()).toBeNull();
   });
 
   it('says nothing about a challenge when there was none', () => {

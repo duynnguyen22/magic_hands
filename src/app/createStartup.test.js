@@ -12,12 +12,12 @@ function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(as
     setStatus: vi.fn(), setBusy: vi.fn(), hide: vi.fn(),
   };
   const track = vi.fn();
-  createStartup({
+  const startup = createStartup({
     startScreen, toast: { show: vi.fn() }, sfx: { unlock: vi.fn() },
     dom: { video: {}, bgVideo: {}, cam: { classList: { add: vi.fn() } } },
     startCamera, createTracker, dispatch: vi.fn(), track,
   });
-  return { handlers, track, startScreen };
+  return { handlers, track, startScreen, startup };
 }
 
 describe('createStartup: funnel events', () => {
@@ -58,5 +58,29 @@ describe('createStartup: load progress', () => {
     await handlers.start();
     expect(startScreen.setStatus).toHaveBeenCalledWith(MESSAGES.loadingModelProgress(46));
     expect(startScreen.setStatus).toHaveBeenCalledWith(MESSAGES.loadingModelProgress(100));
+  });
+});
+
+describe('createStartup: keyboard-only flag', () => {
+  it('is false at first, true after the keyboard button', () => {
+    const { handlers, startup } = setup();
+    expect(startup.isKeyboardOnly()).toBe(false);
+    handlers.keyboard();
+    expect(startup.isKeyboardOnly()).toBe(true);
+  });
+
+  it('turns false again once a camera starts', async () => {
+    const { handlers, startup } = setup();
+    handlers.keyboard();
+    await handlers.start();
+    expect(startup.isKeyboardOnly()).toBe(false);
+  });
+
+  it('stays true when the camera fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { handlers, startup } = setup({ startCamera: vi.fn(async () => { throw new Error('no'); }) });
+    handlers.keyboard();
+    await handlers.start();
+    expect(startup.isKeyboardOnly()).toBe(true);
   });
 });

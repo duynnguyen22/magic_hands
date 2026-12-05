@@ -20,12 +20,15 @@ const NO_TRACK = () => {};
  * @param {boolean} deps.gatePhone  true on a phone or tablet (see deviceGate.js)
  * @param {Pick<Clipboard, 'writeText'> | undefined} deps.clipboard  missing on insecure pages
  * @param {import('../ui/Toast.js').Toast} deps.toast
+ * @param {() => string | null} [deps.getName]  the player's name for the link (none by default)
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
  */
 export function createChallengeFlow(deps) {
-  const { challenge, pageUrl, startScreen, results, track = NO_TRACK } = deps;
+  const { challenge, pageUrl, startScreen, results, track = NO_TRACK, getName = () => null } = deps;
   const banner = challenge ? MESSAGES.challengeBanner(challenge.name, challenge.score) : null;
   let lastLink = '';
+  let lastRound = null; // { score, seed } of the last round described, so a renamed player can relink it
+  const linkFor = (round) => challengeUrl(pageUrl, { ...round, name: getName() });
 
   if (challenge) track(EVENTS.CHALLENGE_OPENED, { score: challenge.score });
   if (banner) startScreen.showChallenge(banner);
@@ -48,10 +51,21 @@ export function createChallengeFlow(deps) {
      * @returns {{ link: string, challengeLine: string }}
      */
     describe({ score, seed }) {
-      lastLink = challengeUrl(pageUrl, { score, seed });
+      lastRound = { score, seed };
+      lastLink = linkFor(lastRound);
       const outcome = challengeOutcome(score, challenge);
       const challengeLine = outcome ? MESSAGES.challengeResult[outcome](challenge.name, challenge.score) : '';
       return { link: lastLink, challengeLine };
+    },
+
+    /**
+     * The last round's link again, with the player's current name (after a 🎲 reroll); Copy then sends it.
+     * @returns {string | null} null before any round
+     */
+    relink() {
+      if (!lastRound) return null;
+      lastLink = linkFor(lastRound);
+      return lastLink;
     },
   };
 }

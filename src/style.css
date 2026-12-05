@@ -3,6 +3,7 @@
 @import './game-mode.css'; /* Gesture Rush: board, target card, results */
 @import './challenge.css'; /* Challenge links: start banner, results link, laptop-only screen */
 @import './coach.css'; /* First 30 s: the coaching line */
+@import './leaderboard.css'; /* Gesture Rush results: leaderboard and rating */
 
 * { box-sizing: border-box; }
 
