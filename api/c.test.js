@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { GET } from './c.js';
+import { PREVIEW } from '../src/config.js';
 
 describe('api/c', () => {
   it('serves the preview page for a challenge', async () => {
@@ -19,6 +20,19 @@ describe('api/c', () => {
     expect(res.status).toBe(200);
     expect(body).toContain('Magic Hands');
     expect(body).not.toContain('<x>');
+  });
+
+  it('escapes a hostile name and keeps og:url on the /c link', async () => {
+    const res = GET(new Request('https://magic.example/c?c=840-3f&n=%22%3E%3Cmeta%20x%3D%3Cscript%3E'));
+    const body = await res.text();
+    expect(body).not.toContain('<script');
+    expect(body).not.toContain('"><meta');
+    expect(body).toMatch(/property="og:url" content="https:\/\/magic\.example\/c\?c=840-3f/);
+  });
+
+  it('gives the default title for a huge score', async () => {
+    const res = GET(new Request('https://magic.example/c?c=99999999999999999999-zzzzzzzzzzzzz'));
+    expect(await res.text()).toContain(`<title>${PREVIEW.DEFAULT_TITLE}</title>`);
   });
 
   it('caches for an hour', () => {

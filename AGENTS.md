@@ -30,8 +30,10 @@ No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `
 
 ```
 api/                   Vercel functions (server entries; Web handler `GET(request)`): c.js serves `/c?…` as an HTML
-                       page with og: tags that sends people on to `/?c=…`; og.js draws the 1200×630 PNG (@vercel/og).
-vercel.json            Rewrites `/c` to `/api/c`. Vite builds only index.html, so dist/ has no api folder.
+                       page with og: tags that sends people on to `/?c=…`; og.js draws the 1200×630 PNG (satori + resvg;
+                       500 + no-store if drawing fails). _fonts/ holds Geist Regular (SIL OFL), not a function.
+.vercelignore          Keeps api/*.test.js out of the deploy (they would otherwise become functions).
+vercel.json            Rewrites `/c` to `/api/c` and includes api/_fonts in the og function. Vite builds only index.html, so dist/ has no api folder.
 src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
@@ -184,7 +186,7 @@ Each event is a row {name, props: {…, session, env}}; a failed send is dropped
 
 Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat crawlers don't run JS, so on Vercel
 `/c` is rewritten to `api/c`, which returns HTML with og: tags (`game/challengePreview`) and sends people on to
-`/?c=…`; its `og:image` is `api/og`, which draws the card with `@vercel/og`. Both functions read the link with
+`/?c=…`; its `og:image` is `api/og`, which draws the card with satori + resvg. Both functions read the link with
 `readChallenge`, so a broken link gets the default page and card.
 ```
 
@@ -307,9 +309,9 @@ photo has to be read in the same task.
 18. **No new dependency without a reason** written in the PR/commit. Prefer a 20-line helper over a package.
 19. Load code from npm through Vite. No CDN `<script>` tags. MediaPipe WASM is served by the
     plugin in `vite.config.js`.
-    `@vercel/og` (server only, `api/og`) renders text to a PNG on the server, which a 20-line helper can't do; SVG
-    previews don't show in Zalo or Facebook. Pinned to 0.11.1: 1.0.x's Node build can't load harfbuzz's wasm
-    outside a bundler.
+    `satori` and `@resvg/resvg-js` (server only, `api/og`, both MPL-2.0) render text to a PNG on the server, which a
+    20-line helper can't do; SVG previews don't show in Zalo or Facebook. `@vercel/og` was dropped: its 0.x pulls in
+    sharp with open CVEs and its 1.x can't load in plain Node.
 
 ## Testing rules
 

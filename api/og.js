@@ -1,4 +1,6 @@
-import { ImageResponse } from '@vercel/og';
+import { readFileSync } from 'node:fs';
+import satori from 'satori';
+import { Resvg } from '@resvg/resvg-js';
 import { readChallenge } from '../src/game/challenge.js';
 import { ogCard } from '../src/game/challengePreview.js';
 import { PREVIEW } from '../src/config.js';
@@ -6,17 +8,36 @@ import { MESSAGES } from '../src/app/messages.js';
 
 /** The image depends only on the URL, so it can be cached for a year. */
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
+/** Read once per function instance; vercel.json includes the folder in the deploy. */
+const FONT = readFileSync(new URL('./_fonts/Geist-Regular.ttf', import.meta.url));
+
+/**
+ * Draws an element tree as a PNG.
+ * @param {object} tree  Satori element tree
+ * @param {{ width: number, height: number }} size
+ * @param {Buffer} font  TTF bytes
+ * @returns {Promise<Uint8Array>}
+ */
+export async function renderPng(tree, size, font) {
+  const svg = await satori(tree, { ...size, fonts: [{ name: 'Geist', data: font, weight: 400, style: 'normal' }] });
+  return new Resvg(svg, { fitTo: { mode: 'width', value: size.width } }).render().asPng();
+}
 
 /**
  * Vercel function behind `/api/og`: draws the 1200x630 PNG shown in a link preview.
  * @param {Request} request
+ * @param {typeof renderPng} [render]  swapped in tests; Vercel passes only the request
  * @returns {Promise<Response>}
  */
-export async function GET(request) {
+export async function GET(request, render = renderPng) {
   const challenge = readChallenge(new URL(request.url).search);
-  return new ImageResponse(ogCard(challenge, MESSAGES), {
-    width: PREVIEW.IMAGE_WIDTH,
-    height: PREVIEW.IMAGE_HEIGHT,
-    headers: { 'cache-control': CACHE_CONTROL },
-  });
+  const size = { width: PREVIEW.IMAGE_WIDTH, height: PREVIEW.IMAGE_HEIGHT };
+  try {
+    const png = await render(ogCard(challenge, MESSAGES), size, FONT);
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': CACHE_CONTROL } });
+  } catch {
+    // User-facing edge (rule 13): a failed render must not be cached for a year by a CDN or a chat app.
+    // A plain 500 with no-store lets the next crawler try again; the page still works without the image.
+    return new Response('Could not draw the preview', { status: 500, headers: { 'cache-control': 'no-store' } });
+  }
 }

@@ -18,4 +18,10 @@ describe('api/og', () => {
       expect(head).toEqual(PNG_SIGNATURE);
     }
   });
+
+  it('answers 500 with no-store when drawing fails', async () => {
+    const res = await GET(new Request('https://magic.example/api/og?c=840-3f'), async () => { throw new Error('font'); });
+    expect(res.status).toBe(500);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
 });
