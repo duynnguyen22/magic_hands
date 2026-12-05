@@ -27,7 +27,8 @@ export function createBrowserFlag(storageKey, { whenBlocked }) {
       try {
         (storage ?? globalThis.localStorage).setItem(storageKey, SET_VALUE);
       } catch {
-        // Storage may be blocked or full; isSet then answers whenBlocked, so nothing is lost.
+        // Storage may be blocked or full: the flag just isn't kept. If reads are blocked too, isSet answers
+        // whenBlocked; if only writes fail (full storage), isSet says false and the caller asks again next time.
       }
     },
   };

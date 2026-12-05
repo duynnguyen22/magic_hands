@@ -58,11 +58,14 @@ src/
     deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     practiceFlag.js         This browser did the Rush practice (blocked storage counts as done).
-    createLeaderboardFlow.js Round end → submit a plausible camera-play score, then the top 10 + rank (or an error line).
+    createLeaderboardFlow.js Round end → submit a plausible camera-play score, then the top 10 + rank (or an error line);
+                            🎲 reroll → new name label + the challenge link relinked (createChallengeFlow.relink).
+    createKeyRoundTracker.js Pure: a scored key reached the playing game this round (RushGame.round) → it doesn't post.
     createRatingFlow.js     The 2-tap rating, once per browser; rating_given.
-    playerName.js           Pure: random preset name ("Adjective Noun 1-99"), stored name, reroll; isPresetName.
-    browserFlag.js          One "this browser did X" flag in localStorage (blocked storage counts as done); ratingFlag.js
-                            and practiceFlag.js are the rating and practice flags on top of it.
+    playerName.js           Pure: random preset name ("Adjective Noun 1-99"), stored name, isPresetName;
+                            createPlayerNameStore → { get, reroll } (main.js makes one).
+    browserFlag.js          One "this browser did X" flag in localStorage; `whenBlocked` picks the answer when storage
+                            can't be read. ratingFlag.js and practiceFlag.js are the rating and practice flags on top of it.
     ambientMode.js          The backdrop's moving layer runs in free play only; createAmbientFlow feeds it a wrapped clock.
     messages.js             User-facing text not tied to one item.
   gestures/            Hand input → Actions. No three.js, no DOM (except HandTracker).
@@ -104,9 +107,10 @@ src/
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
-  net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure).
-  supabase/            migrations/ (events table, leaderboard + submit_score); leaderboardSql.test.js keeps the SQL
-                       in step with config and maxScore.
+  net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure
+                       or after LEADERBOARD.TIMEOUT_MS).
+  supabase/            migrations/: the leaderboard migration only (scores table, submit_score, top_scores; the events
+                       table was made by hand). leaderboardSql.test.js keeps the SQL in step with config and maxScore.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors,
                        AmbientSky (aurora clock, ChimneySmoke, ShootingStar, twinkle clock; pure: smokePuff, shootingStarPath).
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
@@ -153,11 +157,16 @@ G → gameStart, Esc → leave (exits the game if one is active, else the card).
 A browser's first round starts with practice (RushGame 'practice' phase, practiceFlag): 3 untimed targets, then
 the countdown; Skip → gameSkipPractice. Practice draws nothing from the round's rng, so challenges stay fair.
 
-Leaderboard and rating: a round end calls createGameHooks' `onRoundEnd(stats)` (after `results.show`), which main.js
-points at `leaderboardFlow.onRoundEnd` and `ratingFlow.onRoundEnd`. leaderboardFlow submits only camera play with a
-plausible score (never keyboard-only), then shows the top 10 and the player's rank; a failed call shows an error line.
-ratingFlow asks once per browser (ratingFlag) and sends `rating_given`. The server re-checks every score in
-`submit_score`, so the client checks are courtesy, not security. A player's name lives in main.js (playerName.js).
+Leaderboard and rating: a round end calls createGameHooks' `onRoundEnd(stats)` (after `results.show`; a rejection is
+logged), which main.js points at `ratingFlow.onRoundEnd` and `leaderboardFlow.onRoundEnd`. leaderboardFlow submits only
+camera play with a plausible score, then shows the top 10 and the player's rank; a failed call shows an error line.
+Keyboard-only play never posts, nor does a keyboard-assisted round: main.js passes every keyboard Action through
+createKeyRoundTracker, and a scored key (spawn / hearts / blizzard) that reaches the playing game marks that round
+(keys stay usable; the next round clears the mark). The board shows each name's best score and ranks players (distinct
+names), not rounds; `submit_score` takes at most 60 scores a minute across all players. ratingFlow asks once per
+browser (ratingFlag) and sends `rating_given`. The server re-checks every score in `submit_score`, so the client
+checks are courtesy, not security. The player's name lives in one createPlayerNameStore (playerName.js); only
+`results.setName` writes its label, and a reroll also relinks the results' challenge link.
 
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
 and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
@@ -292,7 +301,7 @@ photo has to be read in the same task.
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
-    `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `leaderboardSql` (supabase/),
+    `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `leaderboardSql` (supabase/),
     plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
     `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
