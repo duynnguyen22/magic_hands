@@ -3,7 +3,7 @@ import { EVENTS } from '../config.js';
 import { createChallengeFlow } from './createChallengeFlow.js';
 import { MESSAGES } from './messages.js';
 
-const PAGE = 'https://magic.test/?c=840-1&n=Lan';
+const PAGE = 'https://magic.test/c?c=840-1&n=Lan';
 const FRIEND = { score: 840, seed: 1, name: 'Lan' };
 
 /** Fakes that record what the flow asks of the screens. */
@@ -44,7 +44,7 @@ describe('createChallengeFlow: the results', () => {
   it('links the round just played and says who won', () => {
     const { flow } = setup({ challenge: FRIEND });
     expect(flow.describe({ score: 900, seed: 77 })).toEqual({
-      link: 'https://magic.test/?c=900-25',
+      link: 'https://magic.test/c?c=900-25',
       challengeLine: MESSAGES.challengeResult.won('Lan', 840),
     });
     expect(flow.describe({ score: 100, seed: 1 }).challengeLine).toBe(MESSAGES.challengeResult.lost('Lan', 840));

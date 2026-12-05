@@ -49,8 +49,9 @@ describe('challenge links', () => {
 
 describe('challengeUrl', () => {
   it('puts the challenge on the page address, dropping any old query', () => {
-    expect(challengeUrl('https://magic.test/', { score: 840, seed: 35 })).toBe('https://magic.test/?c=840-z');
-    expect(challengeUrl('https://magic.test/?c=1-1&n=Old#top', { score: 840, seed: 35 })).toBe('https://magic.test/?c=840-z');
+    expect(challengeUrl('https://magic.test/', { score: 840, seed: 35 })).toBe('https://magic.test/c?c=840-z');
+    expect(challengeUrl('https://magic.test/?c=1-1&n=Old#top', { score: 840, seed: 35 })).toBe('https://magic.test/c?c=840-z');
+    expect(challengeUrl('http://localhost:5173/c?c=5-a', { score: 7, seed: 35 })).toBe('http://localhost:5173/c?c=7-z');
   });
 });
 
