@@ -55,6 +55,22 @@ describe('createChallengeFlow: the results', () => {
     expect(flow.describe({ score: 300, seed: 5 }).link).toContain('n=Bao');
   });
 
+  it('relinks the last round with the current name, and copies that link', async () => {
+    let name = 'Bao';
+    const { flow, clipboard, handlers } = setup({ getName: () => name });
+    flow.describe({ score: 300, seed: 5 });
+    name = 'Mai';
+    const link = flow.relink();
+    expect(link).toContain('n=Mai');
+    expect(link).toContain('c=300-5');
+    await handlers.copy();
+    expect(clipboard.writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('has nothing to relink before a round', () => {
+    expect(setup({ getName: () => 'Bao' }).flow.relink()).toBeNull();
+  });
+
   it('says nothing about a challenge when there was none', () => {
     expect(setup().flow.describe({ score: 900, seed: 77 }).challengeLine).toBe('');
   });

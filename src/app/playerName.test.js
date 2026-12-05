@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { randomName, isPresetName, loadPlayerName, savePlayerName } from './playerName.js';
+import { CHALLENGE, PLAYER_NAMES } from '../config.js';
+import {
+  randomName, isPresetName, loadPlayerName, savePlayerName, createPlayerNameStore,
+} from './playerName.js';
 
 const KEY = 'magicHands.playerName';
 
@@ -31,6 +34,13 @@ describe('randomName', () => {
 
   it('keeps the number within MAX_NUMBER for rng values near 1', () => {
     expect(randomName(() => 0.9999999)).toMatch(/ 99$/);
+  });
+
+  it('never makes a name a challenge link would cut', () => {
+    const longest = (words) => Math.max(...words.map((w) => w.length));
+    const longestName = longest(PLAYER_NAMES.ADJECTIVES) + 1 + longest(PLAYER_NAMES.NOUNS) + 1
+      + String(PLAYER_NAMES.MAX_NUMBER).length;
+    expect(longestName).toBeLessThanOrEqual(CHALLENGE.NAME_MAX_CHARS);
   });
 });
 
@@ -89,5 +99,26 @@ describe('savePlayerName', () => {
 
   it('ignores throwing storage', () => {
     expect(() => savePlayerName('Merry Fox 3', throwing)).not.toThrow();
+  });
+});
+
+describe('createPlayerNameStore', () => {
+  it('starts with the stored name', () => {
+    const store = createPlayerNameStore({ storage: fakeStorage({ [KEY]: 'Frosty Owl 7' }), rng: () => 0 });
+    expect(store.get()).toBe('Frosty Owl 7');
+  });
+
+  it('reroll picks, saves and returns a new name, which get then gives', () => {
+    const storage = fakeStorage({ [KEY]: 'Frosty Owl 7' });
+    const store = createPlayerNameStore({ storage, rng: () => 0 });
+    expect(store.reroll()).toBe('Jolly Elf 1');
+    expect(store.get()).toBe('Jolly Elf 1');
+    expect(storage.data[KEY]).toBe('Jolly Elf 1');
+  });
+
+  it('keeps a rerolled name for the visit when storage throws', () => {
+    const store = createPlayerNameStore({ storage: throwing, rng: () => 0 });
+    expect(store.reroll()).toBe('Jolly Elf 1');
+    expect(store.get()).toBe('Jolly Elf 1');
   });
 });

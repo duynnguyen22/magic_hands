@@ -9,10 +9,10 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup({ isEnabled = true, submit, top, isKeyboard = false } = {}) {
+function setup({ isEnabled = true, submit, top, isKeyboard = false, relink } = {}) {
   const handlers = {};
   const results = {
-    onRerollName: (fn) => { handlers.reroll = fn; }, setName: vi.fn(), hideLeaderboard: vi.fn(),
+    onRerollName: (fn) => { handlers.reroll = fn; }, setName: vi.fn(), setLink: vi.fn(), hideLeaderboard: vi.fn(),
     showLeaderboardLoading: vi.fn(), showLeaderboardError: vi.fn(), showLeaderboard: vi.fn(),
   };
   const leaderboard = {
@@ -21,7 +21,7 @@ function setup({ isEnabled = true, submit, top, isKeyboard = false } = {}) {
     top: vi.fn(top ?? (async () => TOP)),
   };
   const flow = createLeaderboardFlow({
-    leaderboard, results, getName: () => 'Lan', rerollName: () => 'Bao', isKeyboardOnly: () => isKeyboard,
+    leaderboard, results, getName: () => 'Lan', rerollName: () => 'Bao', isKeyboardOnly: () => isKeyboard, relink,
   });
   return { flow, results, leaderboard, handlers };
 }
@@ -31,6 +31,19 @@ describe('createLeaderboardFlow', () => {
     const { handlers, results } = setup();
     handlers.reroll();
     expect(results.setName).toHaveBeenCalledWith('Bao');
+    expect(results.setLink).not.toHaveBeenCalled(); // no round yet, so no link to rebuild
+  });
+
+  it('rebuilds the challenge link with the rerolled name', () => {
+    const { handlers, results } = setup({ relink: () => 'https://magic.test/?c=900-25&n=Bao' });
+    handlers.reroll();
+    expect(results.setLink).toHaveBeenCalledWith('https://magic.test/?c=900-25&n=Bao');
+  });
+
+  it('leaves the name label to setName: a round never writes it', async () => {
+    const { flow, results } = setup();
+    await flow.onRoundEnd({ score: 500, hits: 5 });
+    expect(results.setName).not.toHaveBeenCalled();
   });
 
   it('hides the board when the leaderboard is off', async () => {
@@ -44,10 +57,10 @@ describe('createLeaderboardFlow', () => {
   it('submits the round, then shows the top with your rank', async () => {
     const { flow, results, leaderboard } = setup();
     await flow.onRoundEnd({ score: 500, hits: 5 });
-    expect(results.showLeaderboardLoading).toHaveBeenCalledWith('Lan');
+    expect(results.showLeaderboardLoading).toHaveBeenCalledWith();
     expect(leaderboard.submit).toHaveBeenCalledWith({ name: 'Lan', score: 500, hits: 5 });
     expect(results.showLeaderboard).toHaveBeenCalledWith({
-      top: TOP, name: 'Lan', score: 500, rank: 2, total: 40, isKeyboard: false,
+      top: TOP, name: 'Lan', rank: 2, total: 40, isKeyboard: false,
     });
   });
 
@@ -56,7 +69,7 @@ describe('createLeaderboardFlow', () => {
     await flow.onRoundEnd({ score: 500, hits: 5 });
     expect(leaderboard.submit).not.toHaveBeenCalled();
     expect(results.showLeaderboard).toHaveBeenCalledWith({
-      top: TOP, name: 'Lan', score: 500, rank: null, total: null, isKeyboard: true,
+      top: TOP, name: 'Lan', rank: null, total: null, isKeyboard: true,
     });
   });
 
@@ -90,7 +103,7 @@ describe('createLeaderboardFlow', () => {
     await first;
     expect(leaderboard.top).toHaveBeenCalledTimes(1); // only the second round asked
     expect(results.showLeaderboard).toHaveBeenCalledTimes(1);
-    expect(results.showLeaderboard).toHaveBeenCalledWith(expect.objectContaining({ score: 600 }));
+    expect(results.showLeaderboard).toHaveBeenCalledWith(expect.objectContaining({ rank: 2 })); // the second round's
   });
 
   it('shows no error for a stale round whose top list failed', async () => {

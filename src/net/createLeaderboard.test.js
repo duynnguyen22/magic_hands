@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { LEADERBOARD } from '../config.js';
 import { createLeaderboard } from './createLeaderboard.js';
 
 const PROJECT_URL = 'https://proj.supabase.co';
@@ -79,6 +80,22 @@ describe('createLeaderboard', () => {
     const throwing = setup({ fetch: vi.fn(() => { throw new TypeError('blocked'); }) });
     await expect(throwing.board.submit(SCORE)).resolves.toBeNull();
     await expect(throwing.board.top()).resolves.toBeNull();
+  });
+
+  it('gives up on a hung request after TIMEOUT_MS and resolves null', async () => {
+    const controller = new AbortController();
+    const timeoutSignal = vi.fn(() => controller.signal);
+    // Never answers; only the abort signal ends it, as a real fetch does.
+    const fetch = vi.fn((url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')));
+    }));
+    const { board } = setup({ fetch, timeoutSignal });
+    const pending = board.top();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(timeoutSignal).toHaveBeenCalledWith(LEADERBOARD.TIMEOUT_MS);
+    expect(sent(fetch).init.signal).toBe(controller.signal);
+    controller.abort();
+    await expect(pending).resolves.toBeNull();
   });
 
   it('resolves null when the body is not JSON', async () => {
