@@ -43,14 +43,13 @@ export function readChallenge(search, rules = CHALLENGE) {
 }
 
 /**
- * The link to send a friend: this page's address with the challenge as its only query.
- * @param {string} pageUrl  e.g. `location.href`; any query or hash on it is dropped
+ * The link to send a friend: this site's challenge-preview path with the challenge as its only query.
+ * @param {string} pageUrl  e.g. `location.href`; only its origin is used
  * @param {{ score: number, seed: number, name?: string | null }} challenge
  * @returns {string}
  */
 export function challengeUrl(pageUrl, challenge) {
-  const [page] = pageUrl.split(/[?#]/);
-  return `${page}?${challengeQuery(challenge)}`;
+  return `${new URL(pageUrl).origin}${CHALLENGE.LINK_PATH}?${challengeQuery(challenge)}`;
 }
 
 /**

@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/c", "destination": "/api/c" }],
+  "functions": { "api/og.js": { "includeFiles": "api/_fonts/**" } }
+}

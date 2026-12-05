@@ -43,6 +43,8 @@ import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
 import { createHandInput } from './app/createHandInput.js';
 import { createEventLog } from './net/createEventLog.js';
+import { createErrorReport } from './app/createErrorReport.js';
+import { bindErrorReport } from './app/bindErrorReport.js';
 import { createLeaderboard } from './net/createLeaderboard.js';
 import { createLeaderboardFlow } from './app/createLeaderboardFlow.js';
 import { createRatingFlow } from './app/createRatingFlow.js';
@@ -68,12 +70,12 @@ const dom = {
 
 /* ---------- Modules ---------- */
 const env = import.meta.env;
-const envName = env.VITE_VERCEL_ENV ?? env.MODE;
-const sendFetch = (...args) => fetch(...args);
+const envName = env.VITE_VERCEL_ENV ?? env.MODE, sendFetch = (...args) => fetch(...args);
 const events = createEventLog({
   url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, session: crypto.randomUUID(),
   baseProps: { env: envName }, fetch: sendFetch,
 });
+bindErrorReport(window, dom.canvas, createErrorReport({ track: events.track }));
 const leaderboard = createLeaderboard({
   url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, env: envName, fetch: sendFetch,
 });
@@ -85,7 +87,6 @@ const bursts = new ParticleBursts(stage.scene);
 const hearts = new HeartShower(stage, { scale: ITEMS.SCALE });
 const cursors = new HandCursors(stage.scene, CURSOR_COLORS);
 const items = new ItemManager({ stage });
-
 const toast = new Toast($('toast'));
 const sfx = new Sfx();
 const overlay = new HandOverlay(dom.overlay, dom.video);

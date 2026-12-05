@@ -3,7 +3,9 @@ import { EVENTS } from '../config.js';
 import { createChallengeFlow } from './createChallengeFlow.js';
 import { MESSAGES } from './messages.js';
 
-const PAGE = 'https://magic.test/?c=840-1&n=Lan';
+const PAGE = 'https://magic.test/?c=840-1&n=Lan&utm_source=chat';
+/** The /c preview link for FRIEND: forwarded, it shows the score card. */
+const PREVIEW_LINK = 'https://magic.test/c?c=840-1&n=Lan';
 const FRIEND = { score: 840, seed: 1, name: 'Lan' };
 
 /** Fakes that record what the flow asks of the screens. */
@@ -44,7 +46,7 @@ describe('createChallengeFlow: the results', () => {
   it('links the round just played and says who won', () => {
     const { flow } = setup({ challenge: FRIEND });
     expect(flow.describe({ score: 900, seed: 77 })).toEqual({
-      link: 'https://magic.test/?c=900-25',
+      link: 'https://magic.test/c?c=900-25',
       challengeLine: MESSAGES.challengeResult.won('Lan', 840),
     });
     expect(flow.describe({ score: 100, seed: 1 }).challengeLine).toBe(MESSAGES.challengeResult.lost('Lan', 840));
@@ -95,13 +97,19 @@ describe('createChallengeFlow: the results', () => {
 });
 
 describe('createChallengeFlow: the laptop-only screen', () => {
-  it('shows on a phone, with the link that opened the page and an email to send it on', () => {
+  it('shows on a phone, with the challenge preview link and an email to send it on', () => {
     const { phoneGate } = setup({ challenge: FRIEND, gatePhone: true });
     const shown = phoneGate.show.mock.calls[0][0];
-    expect(shown.url).toBe(PAGE);
+    expect(shown.url).toBe(PREVIEW_LINK);
     expect(shown.line).toBe(MESSAGES.challengeBanner('Lan', 840));
     expect(shown.emailHref.startsWith('mailto:?')).toBe(true);
-    expect(shown.emailHref).toContain(encodeURIComponent(PAGE));
+    expect(shown.emailHref).toContain(encodeURIComponent(PREVIEW_LINK));
+  });
+
+  it('copies the challenge preview link from the laptop-only screen', async () => {
+    const { clipboard, handlers } = setup({ challenge: FRIEND, gatePhone: true });
+    await handlers.gateCopy();
+    expect(clipboard.writeText).toHaveBeenCalledWith(PREVIEW_LINK);
   });
 
   it('lets the phone player try anyway', () => {

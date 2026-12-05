@@ -4,6 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magic Hands Christmas</title>
+  <!-- Default link preview. The description has a twin in app/messages.js (previewDescription): keep them in sync.
+       No og:image here: it must be an absolute URL, and only api/c knows the host. -->
+  <meta name="description" content="A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop." />
+  <meta property="og:title" content="Magic Hands 🎄" />
+  <meta property="og:description" content="A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -143,6 +150,15 @@
       <button id="start-game-btn">🎯 Gesture Rush</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>
+      <!-- Exception to "user text in app/messages.js": this note is static markup with no logic, like the
+           rest of this file's copy. -->
+      <details class="privacy">
+        <summary>🔒 Privacy</summary>
+        <p>Your camera stays on your device. Hand tracking runs in this browser; no video or photos leave it, and cards are saved only where you choose.</p>
+        <p>To learn how the game is played, we count anonymous events: the page opening, the camera starting, gestures, scores, challenge links, errors and your rating, tied to a random id for this visit. No cookies.</p>
+        <p>If you play Gesture Rush with your camera, your score goes on the public leaderboard under a made-up name like Jolly Elf 42. Your best score, that name, the name on your card and a few settings are kept in this browser.</p>
+        <p>Events and scores are stored with Supabase. Page visits and speed are measured by Vercel Web Analytics and Speed Insights, which use no cookies. The hand model and fonts load from Google's servers, which see your IP address.</p>
+      </details>
     </div>
   </div>
 

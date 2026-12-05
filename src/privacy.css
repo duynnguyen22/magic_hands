@@ -1,0 +1,24 @@
+/* The start card can outgrow a short window once the privacy note is open: scroll inside it. */
+#start .card {
+  max-height: 92vh;
+  overflow: auto;
+}
+
+.privacy {
+  margin-top: 14px;
+  text-align: left;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.privacy summary {
+  cursor: pointer;
+  text-align: center;
+  font-size: 14px; /* same size as .ghost */
+  color: #9fb4ff;
+}
+/* beats `.card p`, which style.css declares after its imports */
+.card .privacy p {
+  margin: 8px 0 0;
+  line-height: 1.4;
+  opacity: 1;
+}
