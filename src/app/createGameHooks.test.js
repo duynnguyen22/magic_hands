@@ -29,6 +29,18 @@ describe('createGameHooks: leaderboard', () => {
     expect(onRoundEnd).toHaveBeenCalledWith(stats);
     expect(order).toEqual(['show', 'roundEnd']);
   });
+
+  it('logs a rejected onRoundEnd instead of leaving an unhandled rejection', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('ui broke');
+    const hooks = createGameHooks({
+      hud: {}, toast: {}, countdown: {}, sfx: { play: vi.fn() }, results: { show: vi.fn() },
+      record: () => ({ best: 1, isNewBest: false }), onRoundEnd: () => Promise.reject(failure),
+    });
+    hooks.onEnd({ score: 840, hits: 7, bestStreak: 4, seed: 1 });
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.any(String), failure));
+    error.mockRestore();
+  });
 });
 
 describe('createGameHooks: practice', () => {
