@@ -75,4 +75,19 @@ describe('createErrorReport', () => {
     expect(() => report.onError(null)).not.toThrow();
     expect(() => report.onRejection(null)).not.toThrow();
   });
+
+  it('never throws on values that cannot be turned into text', () => {
+    const { track, report } = setup();
+    const hostile = { toString() { throw new Error('no'); } };
+    expect(() => report.onRejection({ reason: Object.create(null) })).not.toThrow();
+    expect(() => report.onRejection({ reason: hostile })).not.toThrow();
+    expect(() => report.onError({ message: hostile, filename: hostile, error: hostile })).not.toThrow();
+    expect(track).not.toHaveBeenCalledWith('js_error', expect.objectContaining({ kind: 'webglLost' }));
+  });
+
+  it('never throws when track itself throws', () => {
+    const report = createErrorReport({ track: () => { throw new Error('down'); } });
+    expect(() => report.onError({ message: 'x' })).not.toThrow();
+    expect(() => report.onContextLost()).not.toThrow();
+  });
 });

@@ -23,25 +23,28 @@ function fileName(filename) {
 export function createErrorReport({ track, rules = ERRORS }) {
   const seen = new Set();
 
-  const send = (kind, rawMessage, source = '', line = 0) => {
+  // Everything, including turning odd values into text, runs inside the guard: a report must never
+  // raise an error of its own (it would loop back into window.onerror).
+  const send = (kind, read) => {
     try {
+      const { message: rawMessage, source = '', line = 0 } = read();
       const message = String(rawMessage).replace(URL_TAIL, '').slice(0, rules.MESSAGE_MAX_CHARS);
       const key = `${kind}:${message}`;
       if (seen.has(key) || seen.size >= rules.MAX_PER_PAGE) return;
       seen.add(key);
       track(EVENTS.JS_ERROR, { kind, message, source, line });
     } catch {
-      // Reporting must never raise an error of its own (it would loop back into window.onerror).
+      // Dropped on purpose: see above.
     }
   };
 
   return {
-    onError(event) {
+    onError: (event) => send('error', () => {
       const error = event?.error;
       const message = error instanceof Error ? describe(error) : (event?.message ?? '');
-      send('error', message, fileName(event?.filename), event?.lineno ?? 0);
-    },
-    onRejection: (event) => send('rejection', describe(event?.reason)),
-    onContextLost: () => send('webglLost', 'WebGL context lost'),
+      return { message, source: fileName(event?.filename), line: event?.lineno ?? 0 };
+    }),
+    onRejection: (event) => send('rejection', () => ({ message: describe(event?.reason) })),
+    onContextLost: () => send('webglLost', () => ({ message: 'WebGL context lost' })),
   };
 }
