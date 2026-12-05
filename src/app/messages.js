@@ -1,3 +1,6 @@
+/** How a challenge names a friend who left no name. */
+const NAMELESS_FRIEND = 'A friend';
+
 /** User-facing text that isn't tied to a specific item (item lines live in the catalog). */
 export const MESSAGES = Object.freeze({
   welcome: 'Ho ho ho! Build the yard: ✋ for the 🎄',
@@ -45,15 +48,16 @@ export const MESSAGES = Object.freeze({
   bonusTargets: Object.freeze({ hearts: '🫶', blizzard: '👋' }),
   bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Wipe a palm side to side' }),
   /** @param {string | null} name  @param {number} score */
-  challengeBanner: (name, score) => `🎯 ${name ?? 'A friend'} scored ${score} in Gesture Rush. Beat it!`,
+  challengeBanner: (name, score) => `🎯 ${name ?? NAMELESS_FRIEND} scored ${score} in Gesture Rush. Beat it!`,
   /** @param {string | null} name  @param {number} score */
-  previewTitle: (name, score) => `${name ?? 'A friend'} scored ${score} in Gesture Rush. Beat it!`,
+  previewTitle: (name, score) => `${name ?? NAMELESS_FRIEND} scored ${score} in Gesture Rush. Beat it!`,
   /** Twin of the `<meta name="description">` in index.html: keep them in sync. */
   previewDescription: 'A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop.',
   previewCard: Object.freeze({
     beat: 'Beat my score in Gesture Rush',
     footer: 'Magic Hands · play with your hands on a laptop',
     generic: 'Play Gesture Rush with your hands',
+    friend: NAMELESS_FRIEND,
   }),
   challengeResult: Object.freeze({
     won: (name, score) => `🏆 You beat ${name ?? 'your friend'}'s ${score}!`,

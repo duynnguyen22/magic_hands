@@ -3,6 +3,8 @@ import { challengeQuery } from './challenge.js';
 
 /** The five characters that can break out of HTML text or a quoted attribute. */
 const HTML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
+/** Inside a script, `<`, `>` and `&` as JSON escapes, so no `</script>` or `<!--` can end it early. */
+const SCRIPT_ESCAPES = Object.freeze({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026' });
 
 /** Where the card image is served. */
 const IMAGE_PATH = '/api/og';
@@ -32,7 +34,13 @@ const FOOTER_SIZE_PX = 34;
  */
 export function previewMeta(challenge, origin, copy) {
   if (!challenge) {
-    return { title: PREVIEW.DEFAULT_TITLE, description: copy.previewDescription, imageUrl: `${origin}${IMAGE_PATH}`, url: `${origin}/`, gameUrl: '/' };
+    return {
+      title: PREVIEW.DEFAULT_TITLE,
+      description: copy.previewDescription,
+      imageUrl: `${origin}${IMAGE_PATH}`,
+      url: `${origin}${CHALLENGE.LINK_PATH}`, // the static `/` page has no card image
+      gameUrl: '/',
+    };
   }
   const query = challengeQuery(challenge);
   return {
@@ -49,8 +57,15 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
 }
 
+/** A string as a JavaScript literal that is safe inside an inline `<script>`. */
+function scriptString(text) {
+  return JSON.stringify(String(text)).replace(/[<>&]/g, (ch) => SCRIPT_ESCAPES[ch]);
+}
+
 /**
  * The page a chat crawler reads (og and twitter tags); a person is sent on to the game.
+ * The hop is a script, not a meta refresh: crawlers follow a refresh to the game page (generic tags)
+ * but run no script. No referrer, so the name in this address never reaches the game page.
  * @param {PreviewMeta} meta
  * @returns {string}
  */
@@ -61,6 +76,7 @@ export function previewPage(meta) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <title>${e(meta.title)}</title>
 <meta name="description" content="${e(meta.description)}">
 ${og('og:type', 'website')}
@@ -74,7 +90,7 @@ ${og('og:url', meta.url)}
 <meta name="twitter:title" content="${e(meta.title)}">
 <meta name="twitter:description" content="${e(meta.description)}">
 <meta name="twitter:image" content="${e(meta.imageUrl)}">
-<meta http-equiv="refresh" content="0; url=${e(meta.gameUrl)}">
+<script>location.replace(${scriptString(meta.gameUrl)})</script>
 </head>
 <body><a href="${e(meta.gameUrl)}">${e(meta.title)}</a></body>
 </html>
@@ -89,14 +105,14 @@ function line(text, style) {
 /**
  * The 1200x630 card as a Satori element tree (plain objects, no emoji: they would be fetched at render time).
  * @param {import('./challenge.js').Challenge | null} challenge
- * @param {{ previewCard: { beat: string, footer: string, generic: string } }} copy
+ * @param {{ previewCard: { beat: string, footer: string, generic: string, friend: string } }} copy
  * @returns {object}
  */
 export function ogCard(challenge, copy) {
-  const { beat, footer, generic } = copy.previewCard;
+  const { beat, footer, generic, friend } = copy.previewCard;
   const body = challenge
     ? [
-      line(challenge.name ?? 'A friend', { fontSize: NAME_SIZE_PX, color: WHITE }),
+      line(challenge.name ?? friend, { fontSize: NAME_SIZE_PX, color: WHITE }),
       line(String(challenge.score), { fontSize: SCORE_SIZE_PX, color: GOLD }),
       line(beat, { fontSize: LINE_SIZE_PX, color: WHITE }),
     ]

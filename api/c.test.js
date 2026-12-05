@@ -31,7 +31,7 @@ describe('api/c', () => {
   it('escapes a hostile name and keeps og:url on the /c link', async () => {
     const res = GET(new Request('https://magic.example/c?c=840-3f&n=%22%3E%3Cmeta%20x%3D%3Cscript%3E'));
     const body = await res.text();
-    expect(body).not.toContain('<script');
+    expect(body.match(/<script/g)).toHaveLength(1); // only the page's own redirect
     expect(body).not.toContain('"><meta');
     expect(body).toMatch(/property="og:url" content="https:\/\/magic\.example\/c\?c=840-3f/);
   });
