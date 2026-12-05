@@ -122,7 +122,7 @@ export function ogCard(challenge, copy) {
     props: {
       style: {
         display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        width: PREVIEW.IMAGE_WIDTH, height: PREVIEW.IMAGE_HEIGHT, padding: CARD_PADDING_PX,
+        boxSizing: 'border-box', width: PREVIEW.IMAGE_WIDTH, height: PREVIEW.IMAGE_HEIGHT, padding: CARD_PADDING_PX,
         backgroundImage: `linear-gradient(180deg, ${SKY_TOP}, ${SKY_BOTTOM})`,
       },
       children: [
