@@ -4,6 +4,7 @@
 @import './challenge.css'; /* Challenge links: start banner, results link, laptop-only screen */
 @import './coach.css'; /* First 30 s: the coaching line */
 @import './leaderboard.css'; /* Gesture Rush results: leaderboard and rating */
+@import './privacy.css'; /* Start screen: the privacy note */
 
 * { box-sizing: border-box; }
 

@@ -36,8 +36,8 @@ src/
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
   style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
-                       game-mode.css (Gesture Rush board, target card, results), challenge.css and leaderboard.css
-                       (results: top 10 + rating).
+                       game-mode.css (Gesture Rush board, target card, results), challenge.css, leaderboard.css
+                       (results: top 10 + rating) and privacy.css (start screen privacy note).
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
