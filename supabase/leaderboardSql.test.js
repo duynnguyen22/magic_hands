@@ -49,4 +49,12 @@ describe('leaderboard migration stays in sync with the JS config', () => {
     expect(match, 'regexp_match call').not.toBeNull();
     expect(match[1]).toBe(PRESET_NAME_PATTERN);
   });
+
+  it('runs both functions with an empty search_path and schema-qualified tables', () => {
+    const sql = readSql();
+    expect(sql.match(/^set search_path = ''$/gm)).toHaveLength(2);
+    const bodies = sql.split('$$').filter((_, i) => i % 2 === 1).join('\n').replace(/--.*$/gm, '');
+    const unqualified = [...bodies.matchAll(/\b(?:from|join|insert into)\s+(?!public\.|\()(\w+)/g)].map((m) => m[1]);
+    expect(unqualified).toEqual([]);
+  });
 });

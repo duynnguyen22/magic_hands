@@ -1,5 +1,6 @@
 -- Gesture Rush leaderboard (docs/superpowers/plans/2026-12-04-phase3-leaderboard-rating.md).
 -- Nobody, anon included, reads or writes public.scores directly; the page calls the two functions below.
+-- Every round is a row, but the board ranks players: each name counts once, by its best score.
 create table public.scores (
   id bigint generated always as identity primary key,
   name text not null,
@@ -9,6 +10,7 @@ create table public.scores (
   created_at timestamptz not null default now()
 );
 create index scores_env_score_idx on public.scores (env, score desc, created_at);
+create index scores_created_at_idx on public.scores (created_at); -- the per-minute cap in submit_score
 alter table public.scores enable row level security;
 revoke all on public.scores from anon, authenticated;
 
@@ -16,7 +18,7 @@ create or replace function public.submit_score(p_name text, p_score integer, p_h
 returns table (player_rank bigint, player_count bigint)
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   -- Mirrors src/config.js (PLAYER_NAMES, LEADERBOARD.MAX_HITS) and src/game/maxScore.js (scoreBounds);
@@ -28,7 +30,11 @@ declare
   max_per_hit constant integer := 800;
   max_bonuses constant integer := 7;
   bonus_extra constant integer := 1600;
+  -- Server-only cap on all players together: a round takes over a minute, so this is 60 players finishing in
+  -- the same minute. A script looping the publishable key can't flood the board or grow the table unbounded.
+  max_per_minute constant integer := 60;
   parts text[];
+  my_best integer;
 begin
   parts := regexp_match(p_name, '^([A-Za-z]+) ([A-Za-z]+) ([1-9][0-9]?)$');
   if parts is null or not (parts[1] = any (adjectives)) or not (parts[2] = any (nouns))
@@ -38,14 +44,25 @@ begin
   if p_env is null or p_env not in ('production', 'preview', 'development') then
     raise exception 'unknown env' using errcode = '22023';
   end if;
-  if p_hits is null or p_score is null or p_hits < 0 or p_hits > max_hits or p_score < 0
+  -- Hits first, in their own IF: OR has no promised order, and the bound below must never see a huge p_hits.
+  if p_hits is null or p_hits < 0 or p_hits > max_hits then
+    raise exception 'impossible score' using errcode = '22023';
+  end if;
+  if p_score is null or p_score < 0
      or p_score > p_hits * max_per_hit + least(p_hits, max_bonuses) * bonus_extra then
     raise exception 'impossible score' using errcode = '22023';
   end if;
+  if (select count(*) from public.scores s where s.created_at > now() - interval '1 minute') >= max_per_minute then
+    raise exception 'too many scores' using errcode = '54000';
+  end if;
   insert into public.scores (name, score, hits, env) values (p_name, p_score, p_hits, p_env);
+  select max(s.score) into my_best from public.scores s where s.env = p_env and s.name = p_name;
+  -- Rank among players: 1 + the names whose best beats this player's best; count: the names in this env.
   return query
-    select (select count(*) from public.scores s where s.env = p_env and s.score > p_score) + 1,
-           (select count(*) from public.scores s where s.env = p_env);
+    select (select count(*) from (
+              select s.name from public.scores s where s.env = p_env group by s.name having max(s.score) > my_best
+            ) better) + 1,
+           (select count(distinct s.name) from public.scores s where s.env = p_env);
 end;
 $$;
 
@@ -54,11 +71,15 @@ returns table (name text, score integer)
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
-  select s.name, s.score from public.scores s
-  where s.env = p_env
-  order by s.score desc, s.created_at asc
+  -- Each name's best round (ties: the earliest), then the best of those.
+  select b.name, b.score from (
+    select distinct on (s.name) s.name, s.score, s.created_at from public.scores s
+    where s.env = p_env
+    order by s.name, s.score desc, s.created_at asc
+  ) b
+  order by b.score desc, b.created_at asc
   limit least(greatest(coalesce(p_limit, 10), 1), 50);
 $$;
 
