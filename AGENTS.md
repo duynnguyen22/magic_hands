@@ -44,6 +44,8 @@ src/
     DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
                             a stacked spot on its base's placed size.
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
+    createErrorReport.js    Pure: page errors → capped, deduped, URL-scrubbed `js_error` events (kind, message, file, line).
+    bindErrorReport.js      Adds the window error / unhandledrejection and canvas webglcontextlost listeners.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
     createHandInput.js      Per frame: camera frame → hand overlay, cursors, gesture label, Actions; counts first_gesture.
     createFrameLoop.js      The main loop: calls every per-frame module in the documented order.
@@ -171,7 +173,9 @@ checks are courtesy, not security. The player's name lives in one createPlayerNa
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
 and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
 (`rating_given`) and createQualityFlow
-(`once` to createHandInput).
+(`once` to createHandInput). `bindErrorReport` sends `js_error` (window errors, unhandled rejections, a lost WebGL
+context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
+`ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
 ```
 
@@ -300,7 +304,7 @@ photo has to be read in the same task.
     `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
-    `createEventLog`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
+    `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
     `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `leaderboardSql` (supabase/),
     plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
     `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.

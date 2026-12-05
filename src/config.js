@@ -204,6 +204,13 @@ export const EVENTS = Object.freeze({
   PRACTICE_DONE: 'practice_done',       // { skipped }
   QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
   RATING_GIVEN: 'rating_given',         // { value: 'good' | 'ok' | 'bad' }, once per browser
+  JS_ERROR: 'js_error',                 // { kind: 'error' | 'rejection' | 'webglLost', message, source, line }
+});
+
+/** Page error reports (app/createErrorReport): enough to see breakage, never a flood. */
+export const ERRORS = Object.freeze({
+  MAX_PER_PAGE: 5,        // events sent per page load
+  MESSAGE_MAX_CHARS: 160, // longer messages are cut
 });
 
 /** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */
