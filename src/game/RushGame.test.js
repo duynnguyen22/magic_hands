@@ -28,6 +28,13 @@ beforeEach(() => {
 });
 
 describe('RushGame', () => {
+  it('counts the rounds it starts, even replays of the same seed', () => {
+    expect(g.round).toBe(0);
+    g.start(7);
+    g.start(7, { practice: true });
+    expect(g.round).toBe(2);
+  });
+
   it('starts off and ignores actions', () => {
     expect(g.phase).toBe('off');
     expect(g.isActive).toBe(false);
