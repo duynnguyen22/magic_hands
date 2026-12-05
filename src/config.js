@@ -161,6 +161,7 @@ export const LEADERBOARD = Object.freeze({
   TOP_PATH: '/rest/v1/rpc/top_scores',
   TOP_COUNT: 10,     // names shown on the results screen
   MAX_HITS: 120,     // a held gesture fires after ~0.35 s; one hit per 0.5 s for 60 s is beyond any hand
+  TIMEOUT_MS: 8000,  // a request still unanswered by then gives up, so the results never say "Loading…" forever
 });
 
 /** Preset leaderboard names, "<Adjective> <Noun> <1..MAX_NUMBER>": no free text to moderate. */

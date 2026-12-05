@@ -1,7 +1,10 @@
 /** Parts of the leaderboard section, found by `data-stat` inside the results root. */
 const PARTS = Object.freeze(['lbSection', 'lbTitle', 'lbName', 'lbReroll', 'lbList', 'lbRank', 'lbStatus']);
 
-/** The results screen's top-10 list: your name, the rows, your rank, and a loading/error line. */
+/**
+ * The results screen's top-10 list (each name's best score): your name, the rows, your rank, and a
+ * loading/error line. Only setName writes the name label, so a 🎲 reroll is never written over.
+ */
 export class LeaderboardPanel {
   #els = {};
   #labels;
@@ -29,9 +32,8 @@ export class LeaderboardPanel {
     this.#els.lbReroll.addEventListener('click', fn);
   }
 
-  /** Shows the section with the loading line and an empty list. @param {string} name */
-  showLoading(name) {
-    this.setName(name);
+  /** Shows the section with the loading line and an empty list. */
+  showLoading() {
     this.#clear();
     this.#setStatus(this.#labels.leaderboardLoading);
     this.#els.lbRank.hidden = true;
@@ -39,21 +41,16 @@ export class LeaderboardPanel {
   }
 
   /**
-   * Shows the top rows, with your row highlighted.
-   * @param {{ top: {name: string, score: number}[], name: string, score: number, rank: number|null,
-   *   total: number|null, isKeyboard: boolean }} r
+   * Shows the top rows, highlighting the row of the name the round was played under. The board lists
+   * each name's best score, which may not be this round's, so the row is matched by name alone.
+   * @param {{ top: {name: string, score: number}[], name: string, rank: number|null,
+   *   total: number|null, isKeyboard: boolean }} r  `rank` / `total`: among players (names) in this env
    */
-  show({ top, name, score, rank, total, isKeyboard }) {
+  show({ top, name, rank, total, isKeyboard }) {
     const els = this.#els;
-    this.setName(name);
     this.#clear();
     this.#setStatus('');
-    let youMarked = false;
-    top.forEach((row) => {
-      const isYou = !youMarked && row.name === name && row.score === score;
-      youMarked = youMarked || isYou;
-      els.lbList.append(this.#buildRow(row, isYou));
-    });
+    top.forEach((row) => els.lbList.append(this.#buildRow(row, row.name === name)));
     const rankLine = typeof rank === 'number' ? this.#labels.leaderboardRank(rank, total)
       : isKeyboard ? this.#labels.leaderboardKeyboard : '';
     els.lbRank.textContent = rankLine;
@@ -69,6 +66,7 @@ export class LeaderboardPanel {
     this.#els.lbSection.hidden = false;
   }
 
+  /** Hides the whole leaderboard section (no backend configured). */
   hide() {
     this.#els.lbSection.hidden = true;
   }

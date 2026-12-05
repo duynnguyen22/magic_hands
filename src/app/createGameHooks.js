@@ -9,6 +9,8 @@ import { markPracticed as markPracticedInStorage } from './practiceFlag.js';
 const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
 /** Without an event log, nothing is counted. */
 const NO_TRACK = () => {};
+/** Does nothing: the default for an optional hook nobody wired. */
+const NOOP = () => {};
 /** Results without challenge links (the default when none are wired). */
 const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
 
@@ -30,14 +32,14 @@ const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
  * @param {(stats: import('../game/rushTypes.js').RushStats) => { link: string, challengeLine: string }}
  *   [deps.describeChallenge]  the round as a challenge link, and who won against a friend
  * @param {(stats: import('../game/rushTypes.js').RushStats) => unknown} [deps.onRoundEnd]  the round just
- *   finished, after the results show (the leaderboard); not awaited
+ *   finished, after the results show (the leaderboard); not awaited, and a rejection is logged
  * @param {() => void} [deps.markPracticed]  remembers the practice is done
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: practice, a finished round
  * @returns {import('../game/rushTypes.js').RushHooks}
  */
 export function createGameHooks(deps) {
   const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
-  const { track = NO_TRACK, markPracticed = markPracticedInStorage, onRoundEnd = NO_TRACK } = deps;
+  const { track = NO_TRACK, markPracticed = markPracticedInStorage, onRoundEnd = NOOP } = deps;
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
@@ -85,7 +87,9 @@ export function createGameHooks(deps) {
     onEnd(stats) {
       const { best, isNewBest } = record(stats.score);
       results.show({ ...stats, best, isNewBest, ...describeChallenge(stats) });
-      onRoundEnd(stats);
+      // Not awaited: the board loads beside the results. The leaderboard never rejects on network trouble,
+      // so a rejection here is a UI bug; log it rather than leave an unhandled rejection.
+      Promise.resolve(onRoundEnd(stats)).catch((err) => console.error('Round-end hook failed', err));
       sfx.play(isNewBest ? 'cheer' : 'beep');
       track(EVENTS.RUSH_FINISHED, { score: stats.score, hits: stats.hits });
     },

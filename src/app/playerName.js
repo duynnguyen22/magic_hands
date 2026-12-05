@@ -77,3 +77,20 @@ export function loadPlayerName(storage, rng = Math.random, names = PLAYER_NAMES)
   savePlayerName(name, storage);
   return name;
 }
+
+/**
+ * The player's leaderboard name for this visit: loaded (or made) once, changed only by reroll.
+ * @param {{ storage?: Pick<Storage,'getItem'|'setItem'>, rng?: () => number }} [opts]
+ * @returns {{ get: () => string, reroll: () => string }} `reroll` picks a new name, saves it and returns it
+ */
+export function createPlayerNameStore({ storage, rng = Math.random } = {}) {
+  let name = loadPlayerName(storage, rng);
+  return {
+    get: () => name,
+    reroll() {
+      name = randomName(rng);
+      savePlayerName(name, storage);
+      return name;
+    },
+  };
+}

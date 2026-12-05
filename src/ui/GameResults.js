@@ -28,14 +28,16 @@ export class GameResults {
     });
   }
 
-  /** @param {string} name */
-  showLeaderboardLoading(name) { this.#board.showLoading(name); }
+  /** Shows the leaderboard's loading line (the name label is left to setName). */
+  showLeaderboardLoading() { this.#board.showLoading(); }
 
-  /** @param {Parameters<LeaderboardPanel['show']>[0]} r  top rows, your name/score, rank, total, keyboard flag */
+  /** @param {Parameters<LeaderboardPanel['show']>[0]} r  top rows, the round's name, rank, total, keyboard flag */
   showLeaderboard(r) { this.#board.show(r); }
 
+  /** Empties the leaderboard and says it is unavailable. */
   showLeaderboardError() { this.#board.showError(); }
 
+  /** Hides the leaderboard section (no backend configured). */
   hideLeaderboard() { this.#board.hide(); }
 
   /** @param {string} name  the player's name shown above the list */
@@ -60,6 +62,7 @@ export class GameResults {
     this.#els.ratingRow.hidden = false;
   }
 
+  /** Hides the rating row (already answered in this browser). */
   hideRating() {
     this.#els.ratingRow.hidden = true;
   }
@@ -91,8 +94,14 @@ export class GameResults {
     els.playAgain.focus();
   }
 
+  /** Hides the panel. */
   hide() {
     this.#els.root.hidden = true;
+  }
+
+  /** @param {string} link  replaces the challenge link (rebuilt after a 🎲 reroll) */
+  setLink(link) {
+    this.#els.link.value = link;
   }
 
   /** Selects the challenge link so it can be copied by hand. */

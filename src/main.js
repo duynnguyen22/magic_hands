@@ -47,7 +47,7 @@ import { createLeaderboard } from './net/createLeaderboard.js';
 import { createLeaderboardFlow } from './app/createLeaderboardFlow.js';
 import { createRatingFlow } from './app/createRatingFlow.js';
 import { createKeyRoundTracker } from './app/createKeyRoundTracker.js';
-import { loadPlayerName, randomName, savePlayerName } from './app/playerName.js';
+import { createPlayerNameStore } from './app/playerName.js';
 import { createFrameLoop } from './app/createFrameLoop.js';
 import { createCoachFlow } from './app/createCoachFlow.js';
 import { HandCoach } from './gestures/HandCoach.js';
@@ -77,9 +77,7 @@ const events = createEventLog({
 const leaderboard = createLeaderboard({
   url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, env: envName, fetch: sendFetch,
 });
-// Composition-root state (not library module state): the name the player shows on the board.
-let playerName = loadPlayerName();
-const rerollName = () => { playerName = randomName(); savePlayerName(playerName); return playerName; };
+const playerName = createPlayerNameStore();
 const stage = new Stage(dom.canvas);
 const { backdrop, twinkleTime, chimneyTop } = buildEnvironment(stage);
 const snow = new Snowfall(stage.scene);
@@ -128,10 +126,10 @@ const gameHud = new GameHud({
   labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton, skip: MESSAGES.skipPracticeButton },
 });
 const results = new GameResults($('game-results'), MESSAGES); // reads only its leaderboard and rating texts
-results.setName(playerName);
+results.setName(playerName.get());
 const challengeFlow = createChallengeFlow({
   challenge: readChallenge(location.search), pageUrl: location.href, startScreen, results, toast,
-  clipboard: navigator.clipboard, track: events.track, getName: () => playerName,
+  clipboard: navigator.clipboard, track: events.track, getName: playerName.get,
   phoneGate: new PhoneGate({
     root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'), copyButton: $('phone-gate-copy'),
     emailLink: $('phone-gate-email'), playAnywayButton: $('phone-gate-anyway'),
@@ -142,7 +140,7 @@ const game = new RushGame({
   hooks: createGameHooks({
     stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results,
     describeChallenge: challengeFlow.describe, track: events.track,
-    onRoundEnd: (stats) => { leaderboardFlow.onRoundEnd(stats); ratingFlow.onRoundEnd(); },
+    onRoundEnd: (stats) => { ratingFlow.onRoundEnd(); return leaderboardFlow.onRoundEnd(stats); },
   }),
 });
 
@@ -177,7 +175,7 @@ const startup = createStartup({
 });
 const keys = createKeyRoundTracker({ game }); // a round a key helped never posts to the board
 const leaderboardFlow = createLeaderboardFlow({
-  leaderboard, results, getName: () => playerName, rerollName,
+  leaderboard, results, getName: playerName.get, rerollName: playerName.reroll, relink: challengeFlow.relink,
   isKeyboardOnly: () => startup.isKeyboardOnly() || keys.usedKeys(),
 });
 const ratingFlow = createRatingFlow({ results, track: events.track });
