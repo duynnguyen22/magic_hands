@@ -106,7 +106,8 @@ src/
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng; matchesTarget.
     maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
-    challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
+    challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in; out as `/c?c=…` (tamper-safe), who won.
+    challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
   net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure
@@ -301,7 +302,7 @@ photo has to be read in the same task.
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
+    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,

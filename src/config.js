@@ -178,6 +178,14 @@ export const CHALLENGE = Object.freeze({
   NAME_PARAM: 'n',          // query parameter: the challenger's name
   MAX_SCORE: 100_000,       // a link claiming more is tampered (a real round stays far below)
   NAME_MAX_CHARS: 24,       // longer names are cut
+  LINK_PATH: '/c',          // shared links go here so chat crawlers get the preview page
+});
+
+/** Link preview (game/challengePreview): the card image size and the page title without a challenge. */
+export const PREVIEW = Object.freeze({
+  IMAGE_WIDTH: 1200,
+  IMAGE_HEIGHT: 630,
+  DEFAULT_TITLE: 'Magic Hands 🎄',
 });
 
 export const ANALYTICS = Object.freeze({

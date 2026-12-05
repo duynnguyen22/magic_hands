@@ -46,6 +46,15 @@ export const MESSAGES = Object.freeze({
   bonusGestures: Object.freeze({ hearts: 'Two-hand heart', blizzard: 'Wipe a palm side to side' }),
   /** @param {string | null} name  @param {number} score */
   challengeBanner: (name, score) => `🎯 ${name ?? 'A friend'} scored ${score} in Gesture Rush. Beat it!`,
+  /** @param {string | null} name  @param {number} score */
+  previewTitle: (name, score) => `${name ?? 'A friend'} scored ${score} in Gesture Rush. Beat it!`,
+  /** Twin of the `<meta name="description">` in index.html: keep them in sync. */
+  previewDescription: 'A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop.',
+  previewCard: Object.freeze({
+    beat: 'Beat my score in Gesture Rush',
+    footer: 'Magic Hands · play with your hands on a laptop',
+    generic: 'Play Gesture Rush with your hands',
+  }),
   challengeResult: Object.freeze({
     won: (name, score) => `🏆 You beat ${name ?? 'your friend'}'s ${score}!`,
     tied: (name, score) => `🤝 A tie with ${name ?? 'your friend'}: ${score} each!`,
