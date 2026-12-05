@@ -24,20 +24,31 @@ export async function renderPng(tree, size, font) {
 }
 
 /**
- * Vercel function behind `/api/og`: draws the 1200x630 PNG shown in a link preview.
+ * The og logic with the renderer passed in, so tests can make it fail.
  * @param {Request} request
- * @param {typeof renderPng} [render]  swapped in tests; Vercel passes only the request
+ * @param {typeof renderPng} render
  * @returns {Promise<Response>}
  */
-export async function GET(request, render = renderPng) {
+export async function handleOg(request, render) {
   const challenge = readChallenge(new URL(request.url).search);
   const size = { width: PREVIEW.IMAGE_WIDTH, height: PREVIEW.IMAGE_HEIGHT };
   try {
     const png = await render(ogCard(challenge, MESSAGES), size, FONT);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': CACHE_CONTROL } });
-  } catch {
+  } catch (error) {
     // User-facing edge (rule 13): a failed render must not be cached for a year by a CDN or a chat app.
-    // A plain 500 with no-store lets the next crawler try again; the page still works without the image.
+    // A plain 500 with no-store lets the next crawler try again; the error goes to Vercel's runtime logs.
+    console.error('og render failed', error);
     return new Response('Could not draw the preview', { status: 500, headers: { 'cache-control': 'no-store' } });
   }
+}
+
+/**
+ * Vercel function behind `/api/og`: draws the 1200x630 PNG shown in a link preview.
+ * Takes only the request: any extra argument Vercel passes is ignored.
+ * @param {Request} request
+ * @returns {Promise<Response>}
+ */
+export function GET(request) {
+  return handleOg(request, renderPng);
 }
