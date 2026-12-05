@@ -46,6 +46,7 @@ import { createEventLog } from './net/createEventLog.js';
 import { createLeaderboard } from './net/createLeaderboard.js';
 import { createLeaderboardFlow } from './app/createLeaderboardFlow.js';
 import { createRatingFlow } from './app/createRatingFlow.js';
+import { createKeyRoundTracker } from './app/createKeyRoundTracker.js';
 import { loadPlayerName, randomName, savePlayerName } from './app/playerName.js';
 import { createFrameLoop } from './app/createFrameLoop.js';
 import { createCoachFlow } from './app/createCoachFlow.js';
@@ -174,12 +175,14 @@ const startup = createStartup({
   startScreen, toast, sfx, dom, startCamera, createTracker: (opts) => HandTracker.create(opts), dispatch,
   track: events.track,
 });
+const keys = createKeyRoundTracker({ game }); // a round a key helped never posts to the board
 const leaderboardFlow = createLeaderboardFlow({
-  leaderboard, results, getName: () => playerName, rerollName, isKeyboardOnly: startup.isKeyboardOnly,
+  leaderboard, results, getName: () => playerName, rerollName,
+  isKeyboardOnly: () => startup.isKeyboardOnly() || keys.usedKeys(),
 });
 const ratingFlow = createRatingFlow({ results, track: events.track });
 window.addEventListener('keydown', () => sfx.unlock());
-bindKeyboard(window, dispatch);
+bindKeyboard(window, (action) => { keys.note(action); dispatch(action); });
 
 /* ---------- Main loop ---------- */
 const handInput = createHandInput({

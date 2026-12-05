@@ -14,7 +14,7 @@ import { isPlausibleScore } from '../game/maxScore.js';
  * }} deps.results  the results panel's leaderboard part
  * @param {() => string} deps.getName  the player's current name
  * @param {() => string} deps.rerollName  picks and stores a new name
- * @param {() => boolean} deps.isKeyboardOnly  keyboard play never reaches the board
+ * @param {() => boolean} deps.isKeyboardOnly  keyboard play, or a round a key helped, never reaches the board
  * @returns {{ onRoundEnd: (round: { score: number, hits: number }) => Promise<void> }}
  */
 export function createLeaderboardFlow({ leaderboard, results, getName, rerollName, isKeyboardOnly }) {

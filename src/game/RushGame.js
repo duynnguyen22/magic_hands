@@ -24,6 +24,7 @@ export class RushGame {
   #lastBlizzardS = -Infinity; // round time of the last blizzard offered, hit or not
   #lastHit = { item: null, atS: -Infinity }; // for the held-pose grace
   #score = 0; #hits = 0; #streak = 0; #bestStreak = 0;
+  #round = 0;      // rounds started; tells one round from the next even when a seed repeats
 
   /**
    * @param {{ hooks?: import('./rushTypes.js').RushHooks, rules?: typeof GAME,
@@ -31,10 +32,8 @@ export class RushGame {
    *   a round nobody challenged
    */
   constructor({ hooks = {}, rules = GAME, makeRng = seededRng, newSeed = randomSeed } = {}) {
-    this.#hooks = hooks;
-    this.#rules = rules;
-    this.#makeRng = makeRng;
-    this.#newSeed = newSeed;
+    this.#hooks = hooks; this.#rules = rules;
+    this.#makeRng = makeRng; this.#newSeed = newSeed;
     this.#practice = new RushPractice(hooks);
   }
 
@@ -49,6 +48,8 @@ export class RushGame {
   get score() { return this.#score; }
   /** The seed of the current (or last) round: the same seed asks for the same targets. */
   get seed() { return this.#seed; }
+  /** How many rounds start() has begun: changes exactly when a new round starts. */
+  get round() { return this.#round; }
   get streak() { return this.#streak; }
   get multiplier() { return multiplierFor(this.#streak, this.#rules); }
   /** Seconds left in the round. */
@@ -63,7 +64,7 @@ export class RushGame {
    * @param {{ practice?: boolean }} [opts]
    */
   start(seed = this.#newSeed(), { practice = false } = {}) {
-    this.#seed = seed >>> 0;
+    this.#round += 1; this.#seed = seed >>> 0;
     this.#rng = this.#makeRng(this.#seed);
     this.#score = 0; this.#hits = 0; this.#streak = 0; this.#bestStreak = 0;
     this.#roundS = 0; this.#target = null; this.#limitS = 0;
