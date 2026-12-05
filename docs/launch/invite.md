@@ -1,6 +1,8 @@
 # Invite messages
 
-English only. Replace `<LINK>` with the live game address before sending.
+English only. Before sending, replace `<LINK>` with the live game address plus `/c`, like
+`https://<host>/c`. Chat apps show the Gesture Rush card for that link, and it opens the game.
+The bare address (`https://<host>/`) shows no picture.
 
 ## When to send
 
@@ -21,6 +23,7 @@ Dec 20, in the morning. People sit at their computers then, and they have the da
 
 ## Notes
 
-- Send the link as plain text on its own line, so the chat app shows the preview card.
+- Send the `/c` link as plain text on its own line, so the chat app shows the preview card.
 - The video from your camera stays on your computer. Say so if someone asks.
-- If someone opens it on a phone, the game asks them to switch to a laptop and keeps the challenge for them.
+- If someone opens it on a phone, the game asks them to switch to a laptop and gives them the link to send there.
+  A challenge link opened on a phone keeps the challenge.
