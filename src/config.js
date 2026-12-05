@@ -77,8 +77,9 @@ export const BACKDROP = Object.freeze({
 
 /** MediaPipe gesture recognizer. */
 export const MEDIAPIPE = Object.freeze({
-  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js
-  WASM_URL: `${import.meta.env.BASE_URL}mediapipe/wasm`,
+  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js.
+  // `import.meta.env` is Vite's: server entries (api/) import this file outside Vite.
+  WASM_URL: `${import.meta.env?.BASE_URL ?? '/'}mediapipe/wasm`,
   MODEL_URL:
     'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
   NUM_HANDS: 2,

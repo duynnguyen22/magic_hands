@@ -29,6 +29,9 @@ No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `
 ## Architecture
 
 ```
+api/                   Vercel functions (server entries; Web handler `GET(request)`): c.js serves `/c?…` as an HTML
+                       page with og: tags that sends people on to `/?c=…`; og.js draws the 1200×630 PNG (@vercel/og).
+vercel.json            Rewrites `/c` to `/api/c`. Vite builds only index.html, so dist/ has no api folder.
 src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
@@ -178,6 +181,11 @@ and hands `track` to createStartup, createChallengeFlow, createGameHooks, create
 context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
 `ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
+
+Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat crawlers don't run JS, so on Vercel
+`/c` is rewritten to `api/c`, which returns HTML with og: tags (`game/challengePreview`) and sends people on to
+`/?c=…`; its `og:image` is `api/og`, which draws the card with `@vercel/og`. Both functions read the link with
+`readChallenge`, so a broken link gets the default page and card.
 ```
 
 Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
@@ -252,6 +260,8 @@ photo has to be read in the same task.
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
+   - `api/` is a server entry like `main.js`: it may import `game/`, `config` and `app/messages.js` only (nothing that
+     touches the DOM, three.js or MediaPipe), and runs in plain Node, so `config.js` must load outside Vite.
    - Lower layers never import `main.js` or `app/`.
    - No circular imports.
 4. **No new globals and no module-level mutable state**, except the lazy texture cache in `scene/textures.js`.
@@ -297,6 +307,9 @@ photo has to be read in the same task.
 18. **No new dependency without a reason** written in the PR/commit. Prefer a 20-line helper over a package.
 19. Load code from npm through Vite. No CDN `<script>` tags. MediaPipe WASM is served by the
     plugin in `vite.config.js`.
+    `@vercel/og` (server only, `api/og`) renders text to a PNG on the server, which a 20-line helper can't do; SVG
+    previews don't show in Zalo or Facebook. Pinned to 0.11.1: 1.0.x's Node build can't load harfbuzz's wasm
+    outside a bundler.
 
 ## Testing rules
 
@@ -307,7 +320,7 @@ photo has to be read in the same task.
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
     `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `leaderboardSql` (supabase/),
-    plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
+    plus `api/c` and `api/og` (the og test renders a real PNG; `c.test` also loads both entries in plain Node), `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
     `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
