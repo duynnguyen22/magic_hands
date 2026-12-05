@@ -20,6 +20,12 @@ describe('api/c', () => {
     expect(res.status).toBe(200);
     expect(body).toContain('Magic Hands');
     expect(body).not.toContain('<x>');
+    expect(body).toContain('property="og:url" content="https://magic.example/c"');
+  });
+
+  it('points og:url at /c for a bare link', async () => {
+    const body = await GET(new Request('https://magic.example/c')).text();
+    expect(body).toContain('property="og:url" content="https://magic.example/c"');
   });
 
   it('escapes a hostile name and keeps og:url on the /c link', async () => {

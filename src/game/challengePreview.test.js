@@ -27,6 +27,15 @@ describe('previewMeta', () => {
     expect(meta.gameUrl).toBe('/');
     expect(meta.imageUrl).toBe('https://magic.example/api/og');
   });
+
+  it('points og:url at the /c page (which has a card image) when there is no challenge', () => {
+    expect(previewMeta(null, ORIGIN, MESSAGES).url).toBe('https://magic.example/c');
+  });
+
+  it('names a nameless friend in the title', () => {
+    const meta = previewMeta({ ...FRIEND, name: null }, ORIGIN, MESSAGES);
+    expect(meta.title).toBe(`${MESSAGES.previewCard.friend} scored 840 in Gesture Rush. Beat it!`);
+  });
 });
 
 describe('previewPage', () => {
@@ -38,7 +47,7 @@ describe('previewPage', () => {
     expect(html).not.toContain('<script>alert');
   });
 
-  it('carries og and twitter tags, a refresh and a visible link', () => {
+  it('carries og and twitter tags, a script redirect and a visible link', () => {
     const html = previewPage(base);
     for (const tag of ['property="og:title"', 'property="og:description"', 'property="og:image"',
       'og:image:width" content="1200"', 'og:image:height" content="630"',
@@ -47,8 +56,24 @@ describe('previewPage', () => {
       expect(html).toContain(tag);
     }
     const game = base.gameUrl.replace(/&/g, '&amp;');
-    expect(html).toContain(`<meta http-equiv="refresh" content="0; url=${game}"`);
+    expect(html).toContain('<script>location.replace("/?c=840-3f\\u0026n=Jolly+Elf+42")</script>');
     expect(html).toContain(`<a href="${game}"`);
+  });
+
+  it('has no meta refresh, which crawlers would follow off the card page', () => {
+    expect(previewPage(base)).not.toContain('http-equiv');
+  });
+
+  it('sends no referrer, so the name in the /c address does not follow the player', () => {
+    expect(previewPage(base)).toContain('<meta name="referrer" content="no-referrer">');
+  });
+
+  it('keeps a hostile game address inside the redirect script', () => {
+    const html = previewPage({ ...base, gameUrl: '/?c=1</script><script>alert(1)//&x="' });
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).not.toContain('<script>alert');
+    expect(html).toContain('location.replace("/?c=1\\u003c/script\\u003e\\u003cscript\\u003ealert(1)//\\u0026x=\\"")');
   });
 });
 
@@ -56,6 +81,11 @@ describe('ogCard', () => {
   it('shows the name and score as text', () => {
     const strings = texts(ogCard(FRIEND, MESSAGES));
     expect(strings).toEqual(expect.arrayContaining(['Jolly Elf 42', '840', MESSAGES.previewCard.beat]));
+  });
+
+  it('names a nameless friend with the copy it is given', () => {
+    const copy = { previewCard: { ...MESSAGES.previewCard, friend: 'Someone' } };
+    expect(texts(ogCard({ ...FRIEND, name: null }, copy))).toContain('Someone');
   });
 
   it('is generic without a challenge', () => {
