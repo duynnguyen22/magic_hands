@@ -42,8 +42,9 @@ Not done:
 | Vercel functions | `api/c.test.js`, `api/og.test.js` | `a44d669`: modules missing; the plain-Node import failed on `import.meta.env.BASE_URL` | `1048b70`; `462b86b` (satori + resvg, `.vercelignore`, 500 + no-store on failure); `ad9ab41` (`GET` ignores extra arguments) |
 | Launch kit | docs | none | `3742d50` |
 | Final-review fixes: JS redirect, no referrer, generic `og:url` is `/c`, gate shares `/c` | `challengePreview`, `api/c` and `createChallengeFlow` tests | `8147105`: 11 tests failed | `fa71dfd`, `e95393f`; docs in `4551bf5` |
+| Card layout: the footer and the generic headline stay inside 1200×630 | `game/challengePreview.test.js` (satori text boxes) | `7382909`: 3 failed (footer baseline y=684, headline right edge 1212, headline on one line) | `537aaa1`: `boxSizing: 'border-box'` |
 
-`npm run check` (tests + build) passes: 57 files, 485 tests. `npm audit --omit=dev` finds 0 vulnerabilities.
+`npm run check` (tests + build) passes: 57 files, 490 tests. `npm audit --omit=dev` finds 0 vulnerabilities.
 
 ## Browser check (in-app Chromium, dev server, Supabase calls answered by a stub)
 
@@ -59,12 +60,6 @@ Not done:
 
 ## Still to check
 
-- **The generic preview card is drawn wrong.** I found this by rendering the PNGs after the final review:
-  - the "Magic Hands" footer falls below the image;
-  - "Play Gesture Rush with your hands" runs off the right edge.
-
-  The root `div` is 1200×630 and its padding is added outside that size. This card is what the launch invite link
-  (`/c`) shows.
 - **On the Vercel preview deploy:**
   - The Functions list shows only `api/c` and `api/og`.
   - `curl /c?…` shows the `og:` tags.
