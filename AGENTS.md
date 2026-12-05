@@ -186,8 +186,10 @@ Each event is a row {name, props: {…, session, env}}; a failed send is dropped
 
 Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat crawlers don't run JS, so on Vercel
 `/c` is rewritten to `api/c`, which returns HTML with og: tags (`game/challengePreview`) and sends people on to
-`/?c=…`; its `og:image` is `api/og`, which draws the card with satori + resvg. Both functions read the link with
-`readChallenge`, so a broken link gets the default page and card.
+`/?c=…` with a script (`location.replace`, not a meta refresh, which crawlers would follow; no referrer, so the
+name never reaches the game page); its `og:image` is `api/og`, which draws the card with satori + resvg. Both
+functions read the link with `readChallenge`, so a broken link gets the default page and card, and its og:url is
+`/c` itself (the static `/` has no card image). The phone gate sends a challenge on as its `/c` link too.
 ```
 
 Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →

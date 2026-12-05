@@ -70,17 +70,21 @@ export function createChallengeFlow(deps) {
   };
 }
 
-/** Laptop-only screen: the challenge, the link, an email to self; or try anyway. */
+/**
+ * Laptop-only screen: the challenge, the link, an email to self; or try anyway.
+ * A challenge is sent on as its `/c` preview link, so a chat shows the score card.
+ */
 function showPhoneGate(deps, banner) {
-  const { phoneGate, pageUrl, track } = deps;
+  const { phoneGate, pageUrl, challenge, track } = deps;
+  const link = challenge ? challengeUrl(pageUrl, challenge) : pageUrl;
   const subject = encodeURIComponent(MESSAGES.phoneGateEmailSubject);
   phoneGate.show({
     line: banner ?? MESSAGES.phoneGateGeneric,
-    url: pageUrl,
-    emailHref: `mailto:?subject=${subject}&body=${encodeURIComponent(pageUrl)}`,
+    url: link,
+    emailHref: `mailto:?subject=${subject}&body=${encodeURIComponent(link)}`,
   });
   phoneGate.onCopy(async () => {
-    await copyLink(pageUrl, deps, () => phoneGate.selectLink());
+    await copyLink(link, deps, () => phoneGate.selectLink());
     track(EVENTS.GATE_LINK_SENT, { method: 'copy' });
   });
   phoneGate.onEmail(() => track(EVENTS.GATE_LINK_SENT, { method: 'email' }));
