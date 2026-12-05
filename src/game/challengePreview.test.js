@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import satori from 'satori';
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../app/messages.js';
 import { ogCard, previewMeta, previewPage } from './challengePreview.js';
@@ -92,5 +94,47 @@ describe('ogCard', () => {
     const strings = texts(ogCard(null, MESSAGES));
     expect(strings).toContain(MESSAGES.previewCard.generic);
     expect(strings.some((s) => /^\d+$/.test(s))).toBe(false);
+  });
+});
+
+const CANVAS = { width: 1200, height: 630 };
+/** The card's inner margin (CARD_PADDING_PX in challengePreview.js). */
+const PADDING = 64;
+const FONT = readFileSync(new URL('../../api/_fonts/Geist-Regular.ttf', import.meta.url));
+
+/** Draws a card as SVG with real <text> boxes (embedFont: false), as api/og.js does for the PNG. */
+async function textBoxes(challenge) {
+  const svg = await satori(ogCard(challenge, MESSAGES), {
+    ...CANVAS, embedFont: false, fonts: [{ name: 'Geist', data: FONT, weight: 400, style: 'normal' }],
+  });
+  return [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"[^>]*>([^<]*)<\/text>/g)]
+    .map(([, x, y, w, text]) => ({ x: +x, y: +y, right: +x + +w, text }));
+}
+
+describe.each([['a challenge', FRIEND], ['no challenge', null]])('ogCard layout for %s', (_label, challenge) => {
+  it('keeps every text inside the canvas padding (baseline and right edge)', async () => {
+    const boxes = await textBoxes(challenge);
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect(box.x).toBeGreaterThanOrEqual(PADDING);
+      expect(box.right).toBeLessThanOrEqual(CANVAS.width - PADDING);
+      expect(box.y).toBeLessThanOrEqual(CANVAS.height - PADDING); // y is the text's baseline
+    }
+  });
+
+  it('shows the whole footer line on the canvas', async () => {
+    const boxes = await textBoxes(challenge);
+    const footerWords = MESSAGES.previewCard.footer.split(' ');
+    const last = boxes.filter((b) => b.text.trim()).slice(-footerWords.length).map((b) => b.text);
+    expect(last).toEqual(footerWords);
+  });
+});
+
+describe('ogCard generic headline', () => {
+  it('wraps onto more than one line instead of running off the right edge', async () => {
+    const generic = MESSAGES.previewCard.generic.split(' ');
+    const boxes = (await textBoxes(null)).filter((b) => b.text.trim()).slice(0, generic.length);
+    expect(boxes.map((b) => b.text)).toEqual(generic);
+    expect(new Set(boxes.map((b) => b.y)).size).toBeGreaterThan(1);
   });
 });
