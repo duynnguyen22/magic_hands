@@ -77,8 +77,9 @@ export const BACKDROP = Object.freeze({
 
 /** MediaPipe gesture recognizer. */
 export const MEDIAPIPE = Object.freeze({
-  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js
-  WASM_URL: `${import.meta.env.BASE_URL}mediapipe/wasm`,
+  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js.
+  // `import.meta.env` is Vite's: server entries (api/) import this file outside Vite.
+  WASM_URL: `${import.meta.env?.BASE_URL ?? '/'}mediapipe/wasm`,
   MODEL_URL:
     'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
   NUM_HANDS: 2,
@@ -178,6 +179,14 @@ export const CHALLENGE = Object.freeze({
   NAME_PARAM: 'n',          // query parameter: the challenger's name
   MAX_SCORE: 100_000,       // a link claiming more is tampered (a real round stays far below)
   NAME_MAX_CHARS: 24,       // longer names are cut
+  LINK_PATH: '/c',          // shared links go here so chat crawlers get the preview page
+});
+
+/** Link preview (game/challengePreview): the card image size and the page title without a challenge. */
+export const PREVIEW = Object.freeze({
+  IMAGE_WIDTH: 1200,
+  IMAGE_HEIGHT: 630,
+  DEFAULT_TITLE: 'Magic Hands 🎄',
 });
 
 export const ANALYTICS = Object.freeze({
@@ -204,6 +213,13 @@ export const EVENTS = Object.freeze({
   PRACTICE_DONE: 'practice_done',       // { skipped }
   QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
   RATING_GIVEN: 'rating_given',         // { value: 'good' | 'ok' | 'bad' }, once per browser
+  JS_ERROR: 'js_error',                 // { kind: 'error' | 'rejection' | 'webglLost', message, source, line }
+});
+
+/** Page error reports (app/createErrorReport): enough to see breakage, never a flood. */
+export const ERRORS = Object.freeze({
+  MAX_PER_PAGE: 5,        // events sent per page load
+  MESSAGE_MAX_CHARS: 160, // longer messages are cut
 });
 
 /** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */

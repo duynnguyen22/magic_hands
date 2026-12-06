@@ -115,6 +115,10 @@ Goal: a first-time player on an unfamiliar laptop gets a gesture to work in unde
 
 Detailed in [2026-12-04-phase3-leaderboard-rating.md](2026-12-04-phase3-leaderboard-rating.md).
 
+## Week 4 tasks (Phase 4: harden and launch)
+
+Detailed in [2026-12-05-phase4-harden-launch.md](2026-12-05-phase4-harden-launch.md).
+
 ## Daily rhythm
 
 - **Mon–Sat:**

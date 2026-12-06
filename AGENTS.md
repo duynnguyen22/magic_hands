@@ -29,6 +29,11 @@ No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `
 ## Architecture
 
 ```
+api/                   Vercel functions (server entries; Web handler `GET(request)`): c.js serves `/c?…` as an HTML
+                       page with og: tags that sends people on to `/?c=…`; og.js draws the 1200×630 PNG (satori + resvg;
+                       500 + no-store if drawing fails). _fonts/ holds Geist Regular (SIL OFL), not a function.
+.vercelignore          Keeps api/*.test.js out of the deploy (they would otherwise become functions).
+vercel.json            Rewrites `/c` to `/api/c` and includes api/_fonts in the og function. Vite builds only index.html, so dist/ has no api folder.
 src/
   main.js              Composition root: creates every module and wires them. Nothing else does.
   insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
@@ -36,14 +41,16 @@ src/
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
   style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
-                       game-mode.css (Gesture Rush board, target card, results), challenge.css and leaderboard.css
-                       (results: top 10 + rating).
+                       game-mode.css (Gesture Rush board, target card, results), challenge.css, leaderboard.css
+                       (results: top 10 + rating) and privacy.css (start screen privacy note).
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
     createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
     DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
                             a stacked spot on its base's placed size.
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
+    createErrorReport.js    Pure: page errors → capped, deduped, URL-scrubbed `js_error` events (kind, message, file, line).
+    bindErrorReport.js      Adds the window error / unhandledrejection and canvas webglcontextlost listeners.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
     createHandInput.js      Per frame: camera frame → hand overlay, cursors, gesture label, Actions; counts first_gesture.
     createFrameLoop.js      The main loop: calls every per-frame module in the documented order.
@@ -104,7 +111,8 @@ src/
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng; matchesTarget.
     maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
-    challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in and out (tamper-safe), who won.
+    challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in; out as `/c?c=…` (tamper-safe), who won.
+    challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree.
   share/downloadBlob.js Saves the finished PNG through a temporary download link.
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
   net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure
@@ -171,8 +179,17 @@ checks are courtesy, not security. The player's name lives in one createPlayerNa
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
 and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
 (`rating_given`) and createQualityFlow
-(`once` to createHandInput).
+(`once` to createHandInput). `bindErrorReport` sends `js_error` (window errors, unhandled rejections, a lost WebGL
+context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
+`ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
+
+Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat crawlers don't run JS, so on Vercel
+`/c` is rewritten to `api/c`, which returns HTML with og: tags (`game/challengePreview`) and sends people on to
+`/?c=…` with a script (`location.replace`, not a meta refresh, which crawlers would follow; no referrer, so the
+name never reaches the game page); its `og:image` is `api/og`, which draws the card with satori + resvg. Both
+functions read the link with `readChallenge`, so a broken link gets the default page and card, and its og:url is
+`/c` itself (the static `/` has no card image). The phone gate sends a challenge on as its `/c` link too.
 ```
 
 Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → decor.update → card.update → game.update → gameHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
@@ -247,6 +264,8 @@ photo has to be read in the same task.
    - Two documented sideways imports, both into pure `card/` code: `ui/CardOverlay` and `ui/LayoutPicker`
      → `card/paintCardFrame` (the live frame and the export share one painter), and `scene/Stage`
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
+   - `api/` is a server entry like `main.js`: it may import `game/`, `config` and `app/messages.js` only (nothing that
+     touches the DOM, three.js or MediaPipe), and runs in plain Node, so `config.js` must load outside Vite.
    - Lower layers never import `main.js` or `app/`.
    - No circular imports.
 4. **No new globals and no module-level mutable state**, except the lazy texture cache in `scene/textures.js`.
@@ -292,17 +311,20 @@ photo has to be read in the same task.
 18. **No new dependency without a reason** written in the PR/commit. Prefer a 20-line helper over a package.
 19. Load code from npm through Vite. No CDN `<script>` tags. MediaPipe WASM is served by the
     plugin in `vite.config.js`.
+    `satori` and `@resvg/resvg-js` (server only, `api/og`, both MPL-2.0) render text to a PNG on the server, which a
+    20-line helper can't do; SVG previews don't show in Zalo or Facebook. `@vercel/og` was dropped: its 0.x pulls in
+    sharp with open CVEs and its 1.x can't load in plain Node.
 
 ## Testing rules
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `bestScore`, `decorLayout`, `DecorSession`,
+    `cardText`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
-    `createEventLog`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
+    `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
     `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `leaderboardSql` (supabase/),
-    plus `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
+    plus `api/c` and `api/og` (the og test renders a real PNG; `c.test` also loads both entries in plain Node), `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
     `createGameHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
