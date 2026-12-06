@@ -20,9 +20,11 @@ Plain JavaScript (ES modules) + Vite. No framework.
 | `npm run test:watch` | Unit tests in watch mode |
 | `npm run build` | Production build to `dist/` |
 | `npm run check` | Tests + build. **Must pass before any change is done.** |
+| `npm run test:e2e` | Browser smoke tests (Playwright, ~2 min). First time: `npx playwright install chromium` |
 
 CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvmrc`; Vitest needs ≥ 22.12)
 for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
+A second job runs `npm run test:e2e` beside it and keeps the Playwright report for 7 days when it fails.
 
 No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `Esc` (leave the game or card).
 
@@ -331,6 +333,16 @@ photo has to be read in the same task.
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
 23. three.js/DOM/WebAudio modules aren't unit tested. Verify them in the browser
     (keyboard mode is enough for items and effects; gestures need a real camera).
+24. **Smoke tests** (`e2e/*.e2e.js`, not `*.spec.js`, which Vitest would run) play the production build with the
+    keyboard in headless Chromium: build the yard, make a card, play a Rush round to the results. They fail on
+    any console error or a request to another host. `e2e/fakeBackend.js` answers Supabase (the build points at a
+    fake host, so no run writes to the real project) and stubs Vercel's scripts and the web font. Keep them few
+    and on whole journeys; logic belongs in unit tests. They read the DOM ids in `index.html` and the hint's
+    key badge, so a renamed id or a changed journey (a new yard spot, a new practice step) updates them too.
+    Waits follow the page (press until the hint moves or the score changes) and are measured in game time
+    (`e2e/gameClock.js` mirrors the frame loop's capped clock), never fixed sleeps: under software WebGL a CI
+    runner can drop below 20 fps, and game time then runs slower than the wall clock. For the same reason
+    they render at a 0.4 device scale factor (same layout, fewer pixels) and run one page at a time.
 
 ## Recipes
 
@@ -368,6 +380,7 @@ it stands on (filled first). The yard is tuned for a 16:10 view and shrinks in n
 ## Definition of done
 
 - [ ] `npm run check` passes (tests + build), no new console errors.
+- [ ] `npm run test:e2e` passes when the change touches wiring, the DOM or a journey (CI runs it on every PR).
 - [ ] New logic has tests; new contracts are documented in `types.js` or JSDoc.
 - [ ] Checked in the browser (`npm run dev`), keyboard mode at minimum.
 - [ ] No rule above broken, or the exception is explained in a comment.

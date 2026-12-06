@@ -3,3 +3,6 @@ dist
 .DS_Store
 .vercel
 .env*
+dist-e2e
+test-results
+playwright-report
