@@ -5,6 +5,12 @@ import { FAKE_SUPABASE_URL, FAKE_SUPABASE_KEY } from './e2e/fakeBackend.js';
 const PORT = 4173;
 /** The e2e build has its own folder: CI uploads dist/, which must stay the real build. */
 const OUT_DIR = 'dist-e2e';
+/**
+ * Headless Chromium renders WebGL in software (SwiftShader), and a frame's cost follows its pixel count:
+ * a 2-core CI runner manages ~4 fps at 1280×720. Stage sizes the canvas by devicePixelRatio, so 0.4 draws
+ * 16% of the pixels while the page keeps its 1280×720 layout (the card photo is still 1080 px wide).
+ */
+const RENDER_SCALE = 0.4;
 
 /**
  * Browser smoke tests: the production build, played with the keyboard in headless Chromium.
@@ -18,15 +24,16 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  // A Rush round is 63 s of game time, and under 1 / MAX_FRAME_DT fps game time runs slower than real time.
-  timeout: 240_000,
+  // The only wall-clock limit: tests wait in game time (e2e/gameClock.js), and a Rush round is 63 s of
+  // it, which runs slower than real time below 1 / MAX_FRAME_DT fps.
+  timeout: 300_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], deviceScaleFactor: RENDER_SCALE } }],
   webServer: {
     command: `vite build --outDir ${OUT_DIR} && vite preview --outDir ${OUT_DIR} --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,

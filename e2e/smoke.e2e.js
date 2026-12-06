@@ -1,5 +1,7 @@
 import { test as base, expect } from '@playwright/test';
+import { CARD, DECOR, GAME } from '../src/config.js';
 import { fakeBackend } from './fakeBackend.js';
+import { gameTime, holdsWithin, installGameClock } from './gameClock.js';
 
 /**
  * Smoke tests: a keyboard player builds the yard, makes a card and plays a Rush round on the
@@ -13,17 +15,17 @@ const KEY_FOR_TARGET = Object.freeze({
 /** More presses than any yard or card has spots: a loop that never finishes is a failure, not a hang. */
 const MAX_SPOTS = 12;
 /**
- * How long one press gets to show its effect before it is pressed again. The same item again within
- * DECOR/CARD.REPLACE_GRACE_S or GAME.HELD_GRACE_S is ignored on purpose (a held pose), and that grace
- * runs on game time, which a slow software-rendered frame rate stretches: so retry, don't sleep.
- * Each ignored repeat restarts that grace, so the gap between presses must be longer than it (2 s),
- * and below 1 / MAX_FRAME_DT fps game time runs slower than the wall clock: so the gaps grow.
+ * Game seconds one press gets to show its effect. The same item again within DECOR/CARD.REPLACE_GRACE_S
+ * or GAME.HELD_GRACE_S is ignored on purpose (a held pose), and each ignored repeat restarts that grace:
+ * so a press that changed nothing waits the longest grace out (+ a margin) before the next one.
  */
-const PRESS_SETTLE_MS = Object.freeze([2500, 5000, 10_000]);
+const RETRY_AFTER_GAME_S = Math.max(DECOR.REPLACE_GRACE_S, CARD.REPLACE_GRACE_S, GAME.HELD_GRACE_S) + 0.5;
+/** The first press can land in a grace; the second can't. One spare. */
+const MAX_PRESSES = 3;
+/** Game seconds of slack on a timed phase (fly-in, photo capture, results). */
+const PHASE_SLACK_S = 3;
 /** Rush hits to score before letting the clock run out. */
 const RUSH_HITS = 3;
-/** The round's countdown + 60 s of game time, which runs slow at a software-rendered frame rate. */
-const ROUND_TIMEOUT_MS = 150_000;
 /** composeCard's export size. */
 const CARD_WIDTH_PX = 1080;
 
@@ -34,6 +36,7 @@ const test = base.extend({
     page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
     page.on('console', (msg) => msg.type() === 'error' && errors.push(`console: ${msg.text()}`));
     const backend = await fakeBackend(page, new URL(baseURL).origin);
+    await installGameClock(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'No camera? Use the keyboard' }).click();
     await expect(page.locator('#start')).toBeHidden();
@@ -44,19 +47,18 @@ const test = base.extend({
 });
 
 /**
- * Presses a key (again, while it is ignored) until `read` returns something other than `before`.
+ * Presses a key (again, once a grace is over) until `read` returns something other than `before`.
+ * @param {import('@playwright/test').Page} page
  * @param {() => Promise<unknown>} press
  * @param {() => Promise<unknown>} read
  * @param {unknown} before
  */
-async function pressUntilChanged(press, read, before) {
-  const last = PRESS_SETTLE_MS.length - 1;
-  for (const [i, settleMs] of PRESS_SETTLE_MS.entries()) {
+async function pressUntilChanged(page, press, read, before) {
+  for (let i = 0; i < MAX_PRESSES; i++) {
     await press();
-    const poll = expect.poll(read, { timeout: settleMs }).not.toBe(before);
-    if (i === last) return poll; // the last try's failure is the test's
-    if (await poll.then(() => true, () => false)) return;
+    if (await holdsWithin(page, RETRY_AFTER_GAME_S, async () => (await read()) !== before)) return;
   }
+  expect(await read(), `unchanged after ${MAX_PRESSES} presses, each ${RETRY_AFTER_GAME_S} game s apart`).not.toBe(before);
 }
 
 /** Where a spot hint is and which key it shows; 'done' once it is hidden. */
@@ -72,7 +74,7 @@ async function fillSpots(page, hint) {
   for (let state = await hintState(hint); state !== 'done'; filled++) {
     expect(filled, 'more spots than any layout has').toBeLessThan(MAX_SPOTS);
     const key = await hint.locator('kbd').textContent();
-    await pressUntilChanged(() => page.keyboard.press(key), () => hintState(hint), state);
+    await pressUntilChanged(page, () => page.keyboard.press(key), () => hintState(hint), state);
     state = await hintState(hint);
   }
   return filled;
@@ -95,11 +97,13 @@ test('makes a card and shows the finished photo', async ({ page, app }) => {
 
   // Celebrate, 3-2-1, capture: the photo is read from the WebGL canvas right after a render.
   const photo = page.locator('#card-preview-image');
-  await expect(page.locator('#card-preview')).toBeVisible({ timeout: 15_000 });
+  const preview = page.locator('#card-preview');
+  const captureS = CARD.CELEBRATE_S + CARD.COUNTDOWN_FROM + PHASE_SLACK_S;
+  expect(await holdsWithin(page, captureS, () => preview.isVisible()), 'photo after celebrate + 3-2-1').toBe(true);
   await expect.poll(() => photo.evaluate((img) => img.complete && img.naturalWidth)).toBe(CARD_WIDTH_PX);
 
   await page.keyboard.press('Escape');
-  await expect(page.locator('#card-preview')).toBeHidden();
+  await expect(preview).toBeHidden();
 });
 
 /** Presses the key for the Rush target on show. @returns {Promise<string>} the target's emoji */
@@ -122,16 +126,20 @@ test('plays a Gesture Rush round to the results', async ({ page, app }) => {
   const practiceTarget = async () => ((await skip.isVisible()) ? page.locator('#game-target-emoji').textContent() : 'done');
   for (let i = 0; await skip.isVisible(); i++) {
     expect(i, 'more practice targets than GAME.PRACTICE_ITEMS').toBeLessThan(MAX_SPOTS);
-    await pressUntilChanged(() => hitTarget(page), practiceTarget, await practiceTarget());
+    await pressUntilChanged(page, () => hitTarget(page), practiceTarget, await practiceTarget());
   }
 
+  const roundStart = await gameTime(page);
+  const target = page.locator('#game-target');
+  const countdownS = GAME.COUNTDOWN_FROM + PHASE_SLACK_S;
+  expect(await holdsWithin(page, countdownS, () => target.isVisible()), 'a target after the 3-2-1').toBe(true);
   for (let hits = 0; hits < RUSH_HITS; hits++) {
-    await expect(page.locator('#game-target')).toBeVisible({ timeout: 10_000 }); // after the 3-2-1
-    await pressUntilChanged(() => hitTarget(page), () => score(page), await score(page));
+    await pressUntilChanged(page, () => hitTarget(page), () => score(page), await score(page));
   }
 
   const results = page.locator('#game-results');
-  await expect(results).toBeVisible({ timeout: ROUND_TIMEOUT_MS });
+  const roundLeftS = roundStart + GAME.COUNTDOWN_FROM + GAME.ROUND_S + PHASE_SLACK_S - (await gameTime(page));
+  expect(await holdsWithin(page, roundLeftS, () => results.isVisible()), 'results once the round is up').toBe(true);
   expect(Number(await page.locator('#game-score-final').textContent())).toBeGreaterThan(0);
   await expect(page.locator('#game-link')).toHaveValue(/[?&]c=\d+-/);
 

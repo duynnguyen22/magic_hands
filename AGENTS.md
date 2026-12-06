@@ -339,8 +339,10 @@ photo has to be read in the same task.
     fake host, so no run writes to the real project) and stubs Vercel's scripts and the web font. Keep them few
     and on whole journeys; logic belongs in unit tests. They read the DOM ids in `index.html` and the hint's
     key badge, so a renamed id or a changed journey (a new yard spot, a new practice step) updates them too.
-    Waits follow the page (press until the hint moves or the score changes), never fixed sleeps: game time
-    runs slow under software WebGL. They run one page at a time for the same reason.
+    Waits follow the page (press until the hint moves or the score changes) and are measured in game time
+    (`e2e/gameClock.js` mirrors the frame loop's capped clock), never fixed sleeps: under software WebGL a CI
+    runner can drop below 20 fps, and game time then runs slower than the wall clock. For the same reason
+    they render at a 0.4 device scale factor (same layout, fewer pixels) and run one page at a time.
 
 ## Recipes
 
