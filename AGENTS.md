@@ -26,7 +26,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvm
 for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
 A second job runs `npm run test:e2e` beside it and keeps the Playwright report for 7 days when it fails.
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `Esc` (leave the race, game or card).
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `Esc` (leave the race, game or card). Shift+digit reads the physical digit key (`event.code`), so `Shift+1` spawns in every mode and AZERTY digit keys spawn without Shift.
 
 ## Architecture
 
@@ -37,7 +37,8 @@ api/                   Vercel functions (server entries; Web handler `GET(reques
 .vercelignore          Keeps api/*.test.js out of the deploy (they would otherwise become functions).
 vercel.json            Rewrites `/c` to `/api/c` and includes api/_fonts in the og function. Vite builds only index.html, so dist/ has no api folder.
 src/
-  main.js              Composition root: creates every module and wires them. Nothing else does.
+  main.js              Composition root: creates every module and wires them. Nothing else does, except
+                       app/createRaceSetup.js (it gets its DOM elements from main.js and builds the race modules).
   insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
                        scrubbed of query/hash by app/scrubInsightsEvent (a challenge link carries a name).
   config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
@@ -185,7 +186,13 @@ the same with Shift for player 1. createActionHandler sends spawn / hearts / bli
       → hooks (createRaceHooks): onHit → items.spawn at the hand (targetFeedback) + "+N" on that half | onWrong → shake + boop
       → time up → results (RaceResults: winner or tie). There is no leaderboard, rating or challenge link for a race, and
         the yard, card and game never run beside it (decorFlow.isFreePlay and ambientMode both stop for it).
-Four cursors, two colours: CURSOR_COLORS has one colour per player, two hands each.
+Four cursors, two colours: CURSOR_COLORS is [yellow, cyan, yellow, cyan]. Solo play uses slots 0 and 1 for hands 1 and 2;
+in a race createHandInput puts player 0's cursors in slots 0 and 2 and player 1's in 1 and 3 (holes are `undefined`, which
+HandCursors.set hides), so each player keeps their colour whatever the hand count. While one mode runs, the other mode's
+interpreter(s) read an empty frame each frame, so no stale hold fires when the mode changes.
+After a hit on an item target both players get the held-pose grace for that item: the slower player's late correct pose is
+ignored, not scolded. Four-hand detection costs frames: it may lower the quality level (QualityGovernor), and the governor
+never raises it again in that session.
 
 Leaderboard and rating: a round end calls createGameHooks' `onRoundEnd(stats)` (after `results.show`; a rejection is
 logged), which main.js points at `ratingFlow.onRoundEnd` and `leaderboardFlow.onRoundEnd`. leaderboardFlow submits only
@@ -200,7 +207,7 @@ checks are courtesy, not security. The player's name lives in one createPlayerNa
 
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
 and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
-(`rating_given`) and createQualityFlow
+(`rating_given`), createRaceHooks (`race_finished` { scores }) and createQualityFlow
 (`once` to createHandInput). `bindErrorReport` sends `js_error` (window errors, unhandled rejections, a lost WebGL
 context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
 `ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
@@ -225,7 +232,7 @@ photo has to be read in the same task.
   Inputs and the gesture layer only ever use this.
 - **World**: three.js units. Convert with `stage.toWorld(normPoint)`, which also
   mirrors x (selfie view). Never convert anywhere else.
-  In Card Mode, while the camera fills the screen (`object-fit: cover`), `createCardHooks` calls
+  In Card Mode, while the camera fills the screen (`object-fit: cover`), `createCardHooks` (and, for a race, `createRaceHooks`, both through `app/cameraView.js`) calls
   `stage.setCoverSource(bgVideo)` so `toWorld` maps through `coverToView` (the cropped, mirrored
   video the player sees); it is cleared (`null`) otherwise, and free play keeps the plain mapping.
 - **Card space**: `0..1` inside the 4:5 card rect, origin top-left, as seen on screen (not mirrored).
@@ -266,7 +273,8 @@ photo has to be read in the same task.
 - Modules receive collaborators through constructor/function parameters with
   sensible defaults (`new GestureInterpreter({ timing, detectHeart })`).
   They never reach for globals or `document.getElementById`.
-- Only `main.js` creates concrete instances and touches DOM ids.
+- Only `main.js` creates concrete instances and touches DOM ids. The one documented exception is
+  `app/createRaceSetup.js`, which receives its DOM elements from `main.js` and creates the race modules.
 - Third-party specifics stay behind one adapter: MediaPipe → `HandTracker`
   (+ `HandOverlay` for drawing). Swapping the tracker must not touch `gestures/GestureInterpreter.js`.
 

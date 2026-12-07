@@ -195,6 +195,12 @@ describe('createActionHandler: modes never overlap', () => {
     expect(openPicker).not.toHaveBeenCalled();
   });
 
+  it('cardStart does nothing while a race is playing', () => {
+    const { openPicker, dispatch } = setup({ phase: 'off', race: fakeGame('playing') });
+    dispatch({ type: 'cardStart' });
+    expect(openPicker).not.toHaveBeenCalled();
+  });
+
   it('gameExit leaves the game', () => {
     const { game, dispatch } = setup({ phase: 'off', game: fakeGame('countdown') });
     dispatch({ type: 'gameExit' });

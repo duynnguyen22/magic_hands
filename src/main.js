@@ -60,7 +60,8 @@ import { QualityGovernor } from './app/QualityGovernor.js';
 import { createQualityFlow } from './app/createQualityFlow.js';
 import { MESSAGES } from './app/messages.js';
 
-const CURSOR_COLORS = [0xffd23f, 0xffd23f, 0x7cf3ff, 0x7cf3ff]; // one colour per player (race: two hands each)
+// Slots 0-1 are a solo player's two hands (yellow, cyan); a race gives player 0 slots 0 and 2, player 1 slots 1 and 3.
+const CURSOR_COLORS = [0xffd23f, 0x7cf3ff, 0xffd23f, 0x7cf3ff];
 
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);

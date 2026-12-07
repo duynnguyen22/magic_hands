@@ -43,6 +43,15 @@ describe('createRaceHooks', () => {
     expect(fakeTracker.setNumHands).toHaveBeenCalledTimes(2);
   });
 
+  it('Play again (results, then countdown) does not ask for the hand count again', () => {
+    const { fakeTracker, hooks } = setup();
+    hooks.onPhase('countdown');
+    hooks.onPhase('playing');
+    hooks.onPhase('results');
+    hooks.onPhase('countdown');
+    expect(fakeTracker.setNumHands).toHaveBeenCalledTimes(1);
+  });
+
   it('survives a missing tracker (keyboard play)', () => {
     const { hooks } = setup({ tracker: null });
     expect(() => { hooks.onPhase('countdown'); hooks.onPhase('off'); }).not.toThrow();

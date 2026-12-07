@@ -42,14 +42,29 @@ describe('RaceGame', () => {
     expect(g.target.item).not.toBe(before.item);
   });
 
-  it('a late hit on the old target by the other player is wrong, not a point', () => {
-    const g = makeGame();
+  it("the slower player's late correct pose on the old target is ignored, and stays so while held", () => {
+    const g = makeGame({ ...RULES, TARGET_LIMIT_S: 100, ROUND_S: 1000 });
     play(g);
     const old = g.target.item;
     g.offerAction(spawnFor(g, 1));
-    expect(g.offerAction({ type: 'spawn', item: old, at: AT, player: 0 })).toBe('wrong');
+    const late = { type: 'spawn', item: old, at: AT, player: 0 };
+    expect(g.offerAction(late)).toBe('ignored');
+    g.update(RULES.HELD_GRACE_S * 0.8);
+    expect(g.offerAction(late)).toBe('ignored'); // each repeat extends the grace
+    g.update(RULES.HELD_GRACE_S * 0.8);
+    expect(g.offerAction(late)).toBe('ignored');
     expect(g.scores).toEqual([0, 1]);
-    expect(hooks.onWrong).toHaveBeenCalledWith(expect.objectContaining({ player: 0, item: old }));
+    expect(hooks.onWrong).not.toHaveBeenCalled();
+  });
+
+  it('a genuinely wrong pose is still wrong for the other player, and the grace expires', () => {
+    const g = makeGame({ ...RULES, TARGET_LIMIT_S: 100, ROUND_S: 1000 });
+    play(g);
+    const old = g.target.item;
+    g.offerAction(spawnFor(g, 1));
+    expect(g.offerAction({ type: 'spawn', item: 'not-the-old-one', at: AT, player: 0 })).toBe('wrong');
+    g.update(RULES.HELD_GRACE_S + 0.1);
+    expect(g.offerAction({ type: 'spawn', item: old, at: AT, player: 0 })).toBe('wrong');
   });
 
   it('scores for player 0 when an action carries no player, ignores one out of range', () => {
@@ -90,14 +105,14 @@ describe('RaceGame', () => {
     expect(g.scores).toEqual([0, 0]);
   });
 
-  it('ignores a held repeat of the item a player just hit, per player', () => {
+  it('ignores a held repeat of the item just hit, for the scorer and the other player alike', () => {
     const g = makeGame();
     play(g);
     const hitItem = g.target.item;
     g.offerAction(spawnFor(g, 1));
     const again = (player) => g.offerAction({ type: 'spawn', item: hitItem, at: AT, player });
     expect(again(1)).toBe('ignored');
-    expect(again(0)).toBe('wrong');
+    expect(again(0)).toBe('ignored');
   });
 
   it('ends after ROUND_S with both scores and the winner, null on a tie', () => {

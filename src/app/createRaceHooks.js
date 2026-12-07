@@ -34,17 +34,8 @@ export function createRaceHooks(deps) {
   let wasOff = true; // per-instance: the phase before this one, to act on the off <-> on edges only
   return {
     onPhase(phase) {
-      const isOff = phase === 'off';
-      hud.setActive(!isOff);
-      hud.showBoard(phase === 'countdown' || phase === 'playing');
-      if (phase !== 'playing') hud.hideTarget();
-      if (phase !== 'results') results.hide();
-      if (phase !== 'countdown') countdown.hide();
-      showCameraView(deps, !isOff);
-      if (isOff !== wasOff) setHands(deps.getTracker(), isOff ? numHands.solo : numHands.race);
-      wasOff = isOff;
-      if (phase === 'countdown') deps.items.meltAll(); // a clean stage
-      if (phase === 'playing') toast.show(MESSAGES.raceGo);
+      applyPhase(deps, phase, numHands, wasOff);
+      wasOff = phase === 'off';
     },
     onCountdown(n) {
       countdown.show(n);
@@ -78,4 +69,19 @@ export function createRaceHooks(deps) {
 /** Asks the tracker for a hand count; a null tracker (keyboard play) is fine. */
 function setHands(tracker, count) {
   tracker?.setNumHands(count)?.catch((err) => console.error('Could not change the hand count', err));
+}
+
+/** Shows or hides everything a phase changes; `wasOff` says whether the race was off a phase ago. */
+function applyPhase(deps, phase, numHands, wasOff) {
+  const { hud, toast, countdown, results } = deps;
+  const isOff = phase === 'off';
+  hud.setActive(!isOff);
+  hud.showBoard(phase === 'countdown' || phase === 'playing');
+  if (phase !== 'playing') hud.hideTarget();
+  if (phase !== 'results') results.hide();
+  if (phase !== 'countdown') countdown.hide();
+  showCameraView(deps, !isOff);
+  if (isOff !== wasOff) setHands(deps.getTracker(), isOff ? numHands.solo : numHands.race);
+  if (phase === 'countdown') deps.items.meltAll(); // a clean stage
+  if (phase === 'playing') toast.show(MESSAGES.raceGo);
 }

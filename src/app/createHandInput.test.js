@@ -87,26 +87,45 @@ describe('createHandInput: race', () => {
     expect(deps.interpreters[1].update).toHaveBeenCalledWith(HALF_B, 1000);
     expect(deps.dispatch).toHaveBeenCalledWith({ ...SPAWN, player: 0 });
     expect(deps.dispatch).toHaveBeenCalledWith({ ...SPAWN_B, player: 1 });
-    expect(deps.interpreter.update).not.toHaveBeenCalled();
   });
 
-  it("in a race, both halves' cursors show and the labels join", () => {
+  it('in a race the idle solo interpreter gets an empty frame, so no stale hold fires after the race', () => {
+    const { deps, input } = setup({ isRace: true });
+    input.update(1000);
+    expect(deps.interpreter.update).toHaveBeenCalledWith({ hands: [], aspect: FRAME.aspect }, 1000);
+  });
+
+  it('in a race, a two-handed player keeps their colour slots: player 0 on 0 and 2, player 1 on 1 and 3', () => {
+    const { deps, input } = setup({ isRace: true });
+    deps.interpreters[0].update = vi.fn(() => ({ actions: [], cursors: [CURSOR, CURSOR], label: 'A' }));
+    input.update(1000);
+    const [slots] = deps.cursors.set.mock.calls.at(-1);
+    const a = { position: { ...CURSOR.at, z: 0 }, progress: 0.5 };
+    const b = { position: { ...CURSOR_B.at, z: 0 }, progress: 0.25 };
+    expect(slots).toEqual([a, b, a, undefined]);
+  });
+
+  it("in a race, one hand each: player 0 in slot 0 (yellow), player 1 in slot 1 (cyan); the labels join", () => {
     const { deps, input } = setup({ isRace: true });
     input.update(1000);
     expect(deps.cursors.set).toHaveBeenCalledWith([
       { position: { ...CURSOR.at, z: 0 }, progress: 0.5 },
       { position: { ...CURSOR_B.at, z: 0 }, progress: 0.25 },
+      undefined,
+      undefined,
     ]);
     expect(deps.label.textContent).toBe('A  ·  B');
   });
 
-  it('outside a race the single interpreter reads the frame and the halves are untouched', () => {
+  it('outside a race the single interpreter reads the frame and the race interpreters only see an empty frame', () => {
     const { deps, input } = setup({ actions: [SPAWN] });
     input.update(1000);
     expect(deps.interpreter.update).toHaveBeenCalledWith(FRAME, 1000);
     expect(deps.split).not.toHaveBeenCalled();
-    expect(deps.interpreters[0].update).not.toHaveBeenCalled();
-    expect(deps.interpreters[1].update).not.toHaveBeenCalled();
+    const empty = { hands: [], aspect: FRAME.aspect };
+    expect(deps.interpreters[0].update).toHaveBeenCalledWith(empty, 1000);
+    expect(deps.interpreters[1].update).toHaveBeenCalledWith(empty, 1000);
+    expect(deps.interpreters[0].update).not.toHaveBeenCalledWith(HALF_A, 1000);
   });
 });
 

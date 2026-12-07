@@ -74,7 +74,7 @@ export class RaceGame {
 
   /**
    * Checks an Action against the shared target. Misses by two-hand moves, on a bonus target, or a held
-   * pose repeating the item that player just hit are ignored rather than scolded.
+   * pose repeating the item just hit (by either player) are ignored rather than scolded.
    * @param {import('../types.js').Action} action  `player` absent means player 0
    * @returns {'hit' | 'wrong' | 'ignored'}
    */
@@ -122,7 +122,8 @@ export class RaceGame {
     const target = this.#target;
     const points = target.isBonus ? this.#rules.BONUS_POINTS : this.#rules.POINTS;
     this.#scores[player] += points;
-    if (target.item) this.#lastHits[player] = { item: target.item, atS: this.#clockS };
+    // Everyone gets the grace: the slower player is still holding the pose the point just went for.
+    if (target.item) this.#lastHits = this.#lastHits.map(() => ({ item: target.item, atS: this.#clockS }));
     this.#hooks.onHit?.({ player, target, points, scores: this.scores, at: action.at });
     this.#nextTarget();
     return 'hit';
