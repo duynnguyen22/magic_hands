@@ -32,7 +32,7 @@ function raceCursorSlots(results) {
  * @param {import('../effects/HandCursors.js').HandCursors} deps.cursors
  * @param {import('../scene/Stage.js').Stage} deps.stage
  * @param {{ isActive: boolean }} deps.race  while it is on, each half of the frame is one player's
- * @param {import('../gestures/GestureInterpreter.js').GestureInterpreter[]} deps.interpreters  one per player (index = player), used only in a race
+ * @param {import('../gestures/GestureInterpreter.js').GestureInterpreter[]} deps.interpreters  one per player (index = player); they read the frame halves in a race and an empty frame otherwise
  * @param {typeof splitByPlayer} [deps.split]  splits a frame into the two players' halves
  * @param {{ showsCursors: boolean, acceptsGestures: boolean }} deps.card
  * @param {{ isOpen: boolean }} deps.picker
