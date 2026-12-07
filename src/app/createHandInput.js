@@ -1,4 +1,8 @@
 import { EVENTS } from '../config.js';
+import { splitByPlayer } from '../gestures/splitByPlayer.js';
+
+/** Joins the two players' gesture labels on screen. */
+const RACE_LABEL_SEPARATOR = '  ·  ';
 
 /**
  * Camera frames → hand overlay, cursors, gesture label and Actions, once the hand model is loaded.
@@ -10,6 +14,9 @@ import { EVENTS } from '../config.js';
  * @param {import('../gestures/GestureInterpreter.js').GestureInterpreter} deps.interpreter
  * @param {import('../effects/HandCursors.js').HandCursors} deps.cursors
  * @param {import('../scene/Stage.js').Stage} deps.stage
+ * @param {{ isActive: boolean }} deps.race  while it is on, each half of the frame is one player's
+ * @param {import('../gestures/GestureInterpreter.js').GestureInterpreter[]} deps.interpreters  one per player (index = player), used only in a race
+ * @param {typeof splitByPlayer} [deps.split]  splits a frame into the two players' halves
  * @param {{ showsCursors: boolean, acceptsGestures: boolean }} deps.card
  * @param {{ isOpen: boolean }} deps.picker
  * @param {HTMLElement} deps.label  shows the gesture being read
@@ -21,6 +28,17 @@ import { EVENTS } from '../config.js';
  */
 export function createHandInput(deps) {
   const { video, overlay, interpreter, cursors, stage, card, picker, label, dispatch, events } = deps;
+  const { race, interpreters, split = splitByPlayer } = deps;
+  /** Single player: one interpreter. Race: one per half, actions tagged with the player. */
+  function readGestures(frame, now) {
+    if (!race.isActive) return interpreter.update(frame, now);
+    const results = split(frame).map((half, i) => interpreters[i].update(half, now));
+    return {
+      actions: results.flatMap((r, i) => r.actions.map((action) => ({ ...action, player: i }))),
+      cursors: results.flatMap((r) => r.cursors),
+      label: results.map((r) => r.label).join(RACE_LABEL_SEPARATOR),
+    };
+  }
   let detectEvery = 1;
   let frameCount = 0;
   return {
@@ -38,7 +56,7 @@ export function createHandInput(deps) {
       const frame = deps.getTracker()?.detect(video, now);
       if (!frame) return null;
       overlay.draw(frame);
-      const result = interpreter.update(frame, now);
+      const result = readGestures(frame, now);
       // From card complete until the preview closes, poses must not spawn anything or show up in the photo.
       const shownCursors = card.showsCursors ? result.cursors : [];
       cursors.set(shownCursors.map((c) => ({ position: stage.toWorld(c.at), progress: c.progress })));
