@@ -83,6 +83,7 @@ export const MEDIAPIPE = Object.freeze({
   MODEL_URL:
     'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
   NUM_HANDS: 2,
+  RACE_NUM_HANDS: 4, // two players, two hands each; costs frame rate, so only while a race is on
   MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
 });
 

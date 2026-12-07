@@ -1,5 +1,6 @@
 import { MESSAGES } from './messages.js';
 import { pick } from '../utils/math.js';
+import { showCameraView } from './cameraView.js';
 
 /** Confetti: this many sparkle bursts spread along the top of the card when it is complete. */
 const CONFETTI_BURSTS = 5;
@@ -92,10 +93,7 @@ function showView({ stage, hud, backdrop, bgVideo, countdown, preview }, phase, 
   const isOn = phase !== 'off';
   const isCameraShown = isOn && !hideMe;
   hud.setActive(isOn, hideMe);
-  backdrop.visible = hideMe || !isOn;
-  showVideo(bgVideo, isCameraShown);
-  // Hands must map onto the full-screen camera the player sees (cursors, flight starts).
-  stage.setCoverSource(isCameraShown ? bgVideo : null);
+  showCameraView({ stage, backdrop, bgVideo }, isCameraShown);
   if (phase !== 'countdown') countdown.hide();
   if (phase !== 'preview') preview.close();
 }
@@ -110,14 +108,4 @@ function celebrate({ stage, bursts, sfx, toast }, template) {
   }
   sfx.play('cheer');
   toast.show(MESSAGES.cardDone);
-}
-
-/** Shows or hides the camera background, making sure it is actually playing when shown. */
-function showVideo(video, visible) {
-  video.hidden = !visible;
-  if (visible && video.srcObject && video.paused) {
-    // Autoplay can be held back while the element was hidden; a refused play()
-    // just leaves the night gradient showing, which Hide me already covers.
-    video.play().catch(() => {});
-  }
 }

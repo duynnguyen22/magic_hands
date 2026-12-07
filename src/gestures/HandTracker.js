@@ -55,6 +55,15 @@ export class HandTracker {
     this.#lastVideoTime = video.currentTime;
     return toHandFrame(this.#recognizer.recognizeForVideo(video, now), video);
   }
+
+  /**
+   * Changes how many hands are followed (setOptions only touches the options given).
+   * @param {number} n
+   * @returns {Promise<void>}
+   */
+  async setNumHands(n) {
+    await this.#recognizer.setOptions({ numHands: n });
+  }
 }
 
 /** MediaPipe result → HandFrame. Keys are made unique if both hands get the same label. */
