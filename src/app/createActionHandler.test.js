@@ -18,7 +18,7 @@ function fakeGame(phase = 'off', result = 'ignored') {
 }
 
 /** Just enough collaborators for mode routing; anything else would throw if touched. */
-function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), challengeSeed, needsPractice } = {}) {
+function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), race = fakeGame(), challengeSeed, needsPractice } = {}) {
   const card = { phase, acceptsGestures: true, exit: vi.fn() };
   let pickerOpen = isPickerOpen;
   const closePicker = vi.fn(() => {
@@ -35,9 +35,9 @@ function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), ch
   const items = { spawn: vi.fn(), meltAll: vi.fn(() => 1) };
   const sfx = { play: vi.fn() };
   const dispatch = createActionHandler({
-    card, game, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed, needsPractice,
+    card, game, race, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed, needsPractice,
   });
-  return { card, game, decor, items, closePicker, openPicker, toast, hearts, dispatch };
+  return { card, game, race, decor, items, closePicker, openPicker, toast, hearts, dispatch };
 }
 
 describe('createActionHandler: free play builds the yard', () => {
@@ -220,5 +220,80 @@ describe('createActionHandler: practice before the first round', () => {
     const { game, dispatch } = setup({ phase: 'off', game: fakeGame('practice') });
     dispatch({ type: 'gameSkipPractice' });
     expect(game.skipPractice).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createActionHandler: race routing', () => {
+  it('sends spawns and two-hand moves to the race while it plays', () => {
+    const { race, decor, items, hearts, dispatch } = setup({ phase: 'off', race: fakeGame('playing', 'hit') });
+    const spawn = { type: 'spawn', item: 'tree', at: AT, player: 1 };
+    dispatch(spawn);
+    expect(race.offerAction).toHaveBeenCalledWith(spawn);
+    dispatch({ type: 'hearts', at: AT, player: 0 });
+    expect(race.offerAction).toHaveBeenCalledTimes(2);
+    expect(hearts.show).toHaveBeenCalledTimes(1);
+    expect(decor.offerItem).not.toHaveBeenCalled();
+    expect(items.meltAll).not.toHaveBeenCalled();
+  });
+
+  it('ignores spawns during the race countdown and results', () => {
+    for (const phase of ['countdown', 'results']) {
+      const { race, decor, dispatch } = setup({ phase: 'off', race: fakeGame(phase) });
+      dispatch({ type: 'spawn', item: 'tree', at: AT });
+      expect(race.offerAction).not.toHaveBeenCalled();
+      expect(decor.offerItem).not.toHaveBeenCalled();
+    }
+  });
+
+  it('ignores melt while a race is on', () => {
+    const { decor, items, dispatch } = setup({ phase: 'off', race: fakeGame('playing') });
+    dispatch({ type: 'melt' });
+    expect(items.meltAll).not.toHaveBeenCalled();
+    expect(decor.reset).not.toHaveBeenCalled();
+  });
+
+  it('raceStart starts from free play and refuses while a card or the solo game is on', () => {
+    const free = setup({ phase: 'off' });
+    free.dispatch({ type: 'raceStart' });
+    expect(free.race.start).toHaveBeenCalledTimes(1);
+    expect(free.closePicker).toHaveBeenCalledTimes(1);
+    expect(free.decor.reset).toHaveBeenCalledTimes(1);
+
+    const onCard = setup({ phase: 'building' });
+    onCard.dispatch({ type: 'raceStart' });
+    expect(onCard.race.start).not.toHaveBeenCalled();
+
+    const solo = setup({ phase: 'off', game: fakeGame('playing') });
+    solo.dispatch({ type: 'raceStart' });
+    expect(solo.race.start).not.toHaveBeenCalled();
+  });
+
+  it('raceStart from the results starts a new race, mid-round it does not', () => {
+    const results = setup({ phase: 'off', race: fakeGame('results') });
+    results.dispatch({ type: 'raceStart' });
+    expect(results.race.start).toHaveBeenCalledTimes(1);
+
+    const playing = setup({ phase: 'off', race: fakeGame('playing') });
+    playing.dispatch({ type: 'raceStart' });
+    expect(playing.race.start).not.toHaveBeenCalled();
+  });
+
+  it('gameStart refuses while a race is on', () => {
+    const { game, dispatch } = setup({ phase: 'off', race: fakeGame('results') });
+    dispatch({ type: 'gameStart' });
+    expect(game.start).not.toHaveBeenCalled();
+  });
+
+  it('Esc leaves the race first', () => {
+    const { race, card, dispatch } = setup({ phase: 'off', race: fakeGame('playing') });
+    dispatch({ type: 'leave' });
+    expect(race.exit).toHaveBeenCalledTimes(1);
+    expect(card.exit).not.toHaveBeenCalled();
+  });
+
+  it('raceExit leaves the race', () => {
+    const { race, dispatch } = setup({ phase: 'off', race: fakeGame('playing') });
+    dispatch({ type: 'raceExit' });
+    expect(race.exit).toHaveBeenCalledTimes(1);
   });
 });
