@@ -156,6 +156,25 @@ export const GAME = Object.freeze({
   ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
 });
 
+/** 🏁 Gesture Race: two players, one shared target, first correct gesture scores. Reuses Rush's targets. */
+export const RACE = Object.freeze({
+  PLAYERS: 2,
+  ROUND_S: 60,              // length of a round
+  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
+  STEP_S: 1,                // seconds per countdown number
+  TARGET_LIMIT_S: 4,        // every target gets this long; nobody made it -> the next one
+  POINTS: 1,                // per item target
+  BONUS_POINTS: 3,          // per bonus target (hearts, blizzard)
+  ITEMS: GAME.ITEMS,
+  BONUS_KINDS: GAME.BONUS_KINDS,
+  BONUS_CHANCE: GAME.BONUS_CHANCE,
+  BONUS_MIN_START_S: GAME.BONUS_MIN_START_S,
+  BONUS_GAP_S: GAME.BONUS_GAP_S,
+  BLIZZARD_REST_S: GAME.BLIZZARD_REST_S,
+  HELD_GRACE_S: GAME.HELD_GRACE_S,
+  ITEM_LIFETIME_S: GAME.ITEM_LIFETIME_S,
+});
+
 /** 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/20261204000000_leaderboard.sql. */
 export const LEADERBOARD = Object.freeze({
   SUBMIT_PATH: '/rest/v1/rpc/submit_score',
