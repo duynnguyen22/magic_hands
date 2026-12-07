@@ -1,12 +1,10 @@
-import { EVENTS, GAME } from '../config.js';
+import { EVENTS } from '../config.js';
 import { MESSAGES } from './messages.js';
-import { gestureForItem } from '../gestures/gestureMap.js';
+import { BONUS_SOUNDS, describeTarget, popItem } from './targetFeedback.js';
 import { pick } from '../utils/math.js';
 import { recordScore } from './bestScore.js';
 import { markPracticed as markPracticedInStorage } from './practiceFlag.js';
 
-/** Sound for a bonus hit; the handler kept the effect quiet so the game owns the feedback. */
-const BONUS_SOUNDS = Object.freeze({ hearts: 'love', blizzard: 'wind' });
 /** Without an event log, nothing is counted. */
 const NO_TRACK = () => {};
 /** Does nothing: the default for an optional hook nobody wired. */
@@ -94,30 +92,4 @@ export function createGameHooks(deps) {
       track(EVENTS.RUSH_FINISHED, { score: stats.score, hits: stats.hits });
     },
   };
-}
-
-/**
- * What the target card shows: "Make a 🎁 ✌️", or a gold "BONUS ×3 🫶" for two-hand moves.
- * @param {import('../game/rushTargets.js').RushTarget} target
- * @param {typeof import('../items/catalog.js').ITEM_CATALOG} catalog
- */
-function describeTarget(target, catalog) {
-  if (target.kind === 'item') {
-    return {
-      label: MESSAGES.gameMake, emoji: catalog[target.item].emoji,
-      gesture: gestureForItem(target.item) ?? '', isBonus: false,
-    };
-  }
-  return {
-    label: MESSAGES.gameBonus, emoji: MESSAGES.bonusTargets[target.kind],
-    gesture: MESSAGES.bonusGestures[target.kind], isBonus: true,
-  };
-}
-
-/** The real 3D item pops at the hand with sparkles, then melts quickly to keep the stage clear. */
-function popItem({ stage, items, catalog, bursts, sfx }, item, at) {
-  if (!at) return;
-  const obj = items.spawn(item, stage.toWorld(at), { lifetimeS: GAME.ITEM_LIFETIME_S });
-  bursts.spawn(obj.position, catalog[item].color);
-  sfx.play('spawn');
 }

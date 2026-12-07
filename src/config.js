@@ -228,6 +228,7 @@ export const EVENTS = Object.freeze({
   KEYBOARD_ONLY: 'keyboard_only',
   FIRST_GESTURE: 'first_gesture',       // once per page
   RUSH_FINISHED: 'rush_finished',       // { score, hits }
+  RACE_FINISHED: 'race_finished',       // { scores }
   CHALLENGE_SENT: 'challenge_sent',     // { copied }
   COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
   PRACTICE_DONE: 'practice_done',       // { skipped }
