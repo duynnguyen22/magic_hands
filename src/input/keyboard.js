@@ -9,13 +9,24 @@ const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 /** Random spot in the upper-middle of the camera image. */
 const randomSpot = () => ({ x: randFloat(0.15, 0.85), y: randFloat(0.23, 0.5) });
 
+/** Actions that name a player; Shift sends them for the right player (player 1). */
+const PLAYER_ACTIONS = Object.freeze(['spawn', 'hearts', 'blizzard']);
+
 /**
- * Maps a key to an Action, or null. Pure, so it is easy to test.
- * @param {string} key  KeyboardEvent.key
+ * The key name to match. Shift turns '1' into '!' in `key`, so digits come
+ * from `code` (KeyboardEvent.code, e.g. 'Digit1') instead.
+ * @param {string} key
+ * @param {string} code
+ * @returns {string}
+ */
+const keyName = (key, code) => (code.startsWith('Digit') ? code.slice(5) : key.toLowerCase());
+
+/**
+ * The Action for a normalised key name, without any player.
+ * @param {string} k  Lower-case key name.
  * @returns {import('../types.js').Action | null}
  */
-export function keyToAction(key) {
-  const k = key.toLowerCase();
+function actionForName(k) {
   if (SPAWN_KEYS[k]) return { type: 'spawn', item: SPAWN_KEYS[k], at: randomSpot() };
   if (k === '7') return { type: 'hearts', at: { x: randFloat(0.4, 0.6), y: randFloat(0.3, 0.6) } };
   if (k === '0') return { type: 'melt' };
@@ -23,9 +34,24 @@ export function keyToAction(key) {
   if (k === 'm') return { type: 'toggleMute' };
   if (k === 'c') return { type: 'cardStart' };
   if (k === 'g') return { type: 'gameStart' };
+  if (k === 'v') return { type: 'raceStart' };
   if (k === 'escape') return { type: 'leave' };
   if (k === 'h') return { type: 'toggleHideMe' };
   return null;
+}
+
+/**
+ * Maps a key to an Action, or null. Pure, so it is easy to test.
+ * Shift adds `player: 1` only to player actions, so every other Action keeps
+ * its exact shape.
+ * @param {string} key  KeyboardEvent.key
+ * @param {{ shift?: boolean, code?: string }} [modifiers]  KeyboardEvent.shiftKey and .code
+ * @returns {import('../types.js').Action | null}
+ */
+export function keyToAction(key, { shift = false, code = '' } = {}) {
+  const action = actionForName(keyName(key, code));
+  if (!action) return null;
+  return shift && PLAYER_ACTIONS.includes(action.type) ? { ...action, player: 1 } : action;
 }
 
 /**
@@ -51,7 +77,7 @@ const isEditable = (el) => Boolean(el && (el.isContentEditable || EDITABLE_TAGS.
 export function bindKeyboard(target, onAction) {
   const handler = (event) => {
     if (isEditable(event.target)) return;
-    const action = keyToAction(event.key);
+    const action = keyToAction(event.key, { shift: event.shiftKey, code: event.code });
     if (!action) return;
     if (event.repeat && action.type !== 'spawn') return;
     onAction(action);

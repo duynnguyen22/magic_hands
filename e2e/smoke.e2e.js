@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { CARD, DECOR, GAME } from '../src/config.js';
+import { CARD, DECOR, GAME, RACE } from '../src/config.js';
 import { fakeBackend } from './fakeBackend.js';
 import { gameTime, holdsWithin, installGameClock } from './gameClock.js';
 
@@ -148,5 +148,23 @@ test('plays a Gesture Rush round to the results', async ({ page, app }) => {
   expect(app.rpcs, 'keyboard-assisted rounds stay off the leaderboard').not.toContain('submit_score');
 
   await page.getByRole('button', { name: 'Back to free play' }).click();
+  await expect(results).toBeHidden();
+});
+
+test('two keyboard players race to the results', async ({ page, app }) => {
+  await page.keyboard.press('v');
+  const target = page.locator('#race-target-0');
+  expect(await holdsWithin(page, RACE.COUNTDOWN_FROM + PHASE_SLACK_S, () => target.isVisible())).toBe(true);
+  const raceStart = await gameTime(page);
+  const scoreOf = (p) => async () => Number(await page.locator(`#race-score-${p}`).textContent());
+  const keyFor = async () => KEY_FOR_TARGET[(await page.locator('#race-target-emoji-0').textContent()) ?? ''];
+  await pressUntilChanged(page, async () => page.keyboard.press(await keyFor()), scoreOf(0), await scoreOf(0)());
+  await pressUntilChanged(page, async () => page.keyboard.press(`Shift+${await keyFor()}`), scoreOf(1), await scoreOf(1)());
+  const results = page.locator('#race-results');
+  const leftS = raceStart + RACE.ROUND_S + PHASE_SLACK_S - (await gameTime(page));
+  expect(await holdsWithin(page, leftS, () => results.isVisible())).toBe(true);
+  await expect(page.locator('[data-stat="line"]')).toHaveText(/wins|tie/);
+  expect(app.rpcs).not.toContain('submit_score');
+  await page.keyboard.press('Escape');
   await expect(results).toBeHidden();
 });

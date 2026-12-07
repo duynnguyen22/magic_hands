@@ -28,6 +28,15 @@ describe('keyToAction', () => {
     expect(keyToAction('x')).toBeNull();
     expect(keyToAction('Enter')).toBeNull();
   });
+
+  it('V starts a race', () => expect(keyToAction('v')).toEqual({ type: 'raceStart' }));
+  it('Shift makes the right player: the digit comes from the key code, not "!"', () => {
+    expect(keyToAction('!', { shift: true, code: 'Digit1' })).toMatchObject({ type: 'spawn', item: 'tree', player: 1 });
+    expect(keyToAction('B', { shift: true, code: 'KeyB' })).toEqual({ type: 'blizzard', player: 1 });
+    expect(keyToAction('&', { shift: true, code: 'Digit7' })).toMatchObject({ type: 'hearts', player: 1 });
+  });
+  it('without Shift an action carries no player', () => expect(keyToAction('1')).not.toHaveProperty('player'));
+  it('Shift does not change toggles', () => expect(keyToAction('M', { shift: true, code: 'KeyM' })).toEqual({ type: 'toggleMute' }));
 });
 
 describe('keyForItem', () => {
@@ -45,10 +54,12 @@ describe('keyForItem', () => {
 
 describe('bindKeyboard', () => {
   /** Dispatches a keydown whose key/repeat/target are faked (own props shadow Event's getters). */
-  function press(target, key, { repeat = false, from = {} } = {}) {
+  function press(target, key, { repeat = false, from = {}, code, shiftKey = false } = {}) {
     const event = new Event('keydown');
     Object.defineProperties(event, {
       key: { value: key },
+      code: { value: code },
+      shiftKey: { value: shiftKey },
       repeat: { value: repeat },
       target: { value: from },
     });
@@ -76,6 +87,12 @@ describe('bindKeyboard', () => {
     const { target, actions } = setup();
     ['m', 'c', 'h', '0', '1', 'Escape'].forEach((key) => press(target, key, { from }));
     expect(actions).toEqual([]);
+  });
+
+  it('Shift + a digit key spawns for player 1', () => {
+    const { target, actions } = setup();
+    press(target, '!', { code: 'Digit1', shiftKey: true });
+    expect(actions).toMatchObject([{ type: 'spawn', item: 'tree', player: 1 }]);
   });
 
   it('ignores auto-repeat for toggles and other non-spawn actions', () => {

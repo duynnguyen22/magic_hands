@@ -10,6 +10,10 @@ describe('isAmbientActive', () => {
     expect(isAmbientActive({ cardPhase: 'off', isGameActive: true })).toBe(false);
   });
 
+  it('stops it during Gesture Race', () => {
+    expect(isAmbientActive({ cardPhase: 'off', isGameActive: false, isRaceActive: true })).toBe(false);
+  });
+
   it('stops it in every card phase, so Hide me photos have no half-drawn aurora', () => {
     for (const cardPhase of ['building', 'celebrating', 'countdown', 'capturing', 'preview']) {
       expect(isAmbientActive({ cardPhase, isGameActive: false })).toBe(false);
@@ -25,7 +29,7 @@ describe('createAmbientFlow', () => {
 
   it('runs the sky in free play with a wrapped clock', () => {
     const ambient = fakeAmbient();
-    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game: { isActive: false }, wrapS: 100 });
+    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game: { isActive: false }, race: { isActive: false }, wrapS: 100 });
     flow.update(0.016, 250);
     expect(ambient.calls).toEqual([['setActive', true], ['update', 0.016, 50]]);
   });
@@ -33,8 +37,15 @@ describe('createAmbientFlow', () => {
   it('switches it off the moment a round starts', () => {
     const ambient = fakeAmbient();
     const game = { isActive: false };
-    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game, wrapS: 100 });
+    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game, race: { isActive: false }, wrapS: 100 });
     game.isActive = true;
+    flow.update(0.016, 1);
+    expect(ambient.calls[0]).toEqual(['setActive', false]);
+  });
+
+  it('switches it off while a race is on', () => {
+    const ambient = fakeAmbient();
+    const flow = createAmbientFlow({ ambient, card: { phase: 'off' }, game: { isActive: false }, race: { isActive: true }, wrapS: 100 });
     flow.update(0.016, 1);
     expect(ambient.calls[0]).toEqual(['setActive', false]);
   });

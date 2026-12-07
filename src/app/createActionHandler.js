@@ -22,6 +22,7 @@ const HEART_SPARKLE = 0xff5c9a;
  * @param {import('../decor/DecorScene.js').DecorScene} deps.decor  free play: items go to the yard's spots
  * @param {import('../card/CardMode.js').CardMode} deps.card  while on, items go to the card instead
  * @param {import('../game/RushGame.js').RushGame} deps.game  while on, input goes to the game instead
+ * @param {import('../game/RaceGame.js').RaceGame} deps.race  while on, input goes to the two-player race instead
  * @param {() => void} deps.openPicker  shows the card layout picker
  * @param {() => boolean} deps.closePicker  hides it without picking; true if it was open
  * @param {() => number | undefined} [deps.challengeSeed]  the friend's seed while the page came from a challenge
@@ -29,7 +30,7 @@ const HEART_SPARKLE = 0xff5c9a;
  * @returns {(action: import('../types.js').Action) => void}
  */
 export function createActionHandler(deps) {
-  const handlers = { ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps), ...gameHandlers(deps) };
+  const handlers = { ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps), ...gameHandlers(deps), ...raceHandlers(deps) };
 
   return (action) => {
     const handle = handlers[action.type];
@@ -42,17 +43,27 @@ export function createActionHandler(deps) {
 }
 
 /**
+ * The solo game or the race, whichever is on, else null. They never overlap (every start
+ * refuses while another mode is on), so the order only matters for reading.
+ */
+function activeGame({ game, race }) {
+  if (game.isActive) return game;
+  return race.isActive ? race : null;
+}
+
+/**
  * spawn / melt: free play fills the yard scene (DecorScene's hooks do the placing and the
  * feedback) and melts it; on a card they fill it or start it over; in a game a spawn is a
  * guess at the target (RushGame's hooks give the feedback).
  */
-function itemHandlers({ stage, items, toast, sfx, decor, card, game }) {
+function itemHandlers({ stage, items, toast, sfx, decor, card, game, race }) {
   const isCardOn = () => card.phase !== 'off';
   return {
     spawn(action) {
       const { item, at } = action;
-      if (game.isActive) {
-        if (game.acceptsActions) game.offerAction(action);
+      const active = activeGame({ game, race });
+      if (active) {
+        if (active.acceptsActions) active.offerAction(action);
         return;
       }
       if (isCardOn()) {
@@ -62,7 +73,7 @@ function itemHandlers({ stage, items, toast, sfx, decor, card, game }) {
       decor.offerItem(item, stage.toWorld(at));
     },
     melt() {
-      if (game.isActive) return; // the board clears itself; melting mid-round would only confuse
+      if (activeGame({ game, race })) return; // the board clears itself; melting mid-round would only confuse
       if (isCardOn()) {
         card.newCard();
         return;
@@ -83,14 +94,17 @@ function itemHandlers({ stage, items, toast, sfx, decor, card, game }) {
  * Effects that work the same in free play and on a card. In a game the two-hand moves
  * only play when they hit a bonus target, and quietly: the game's hooks give the feedback.
  */
-function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, now = () => performance.now() }) {
+function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, race, now = () => performance.now() }) {
   /** True when a game is on and this action should not play (not a hit, or not playing). */
-  const isBlockedByGame = (action) => game.isActive && !(game.isPlaying && game.offerAction(action) === 'hit');
+  const isBlockedByGame = (action) => {
+    const active = activeGame({ game, race });
+    return active !== null && !(active.isPlaying && active.offerAction(action) === 'hit');
+  };
   return {
     blizzard(action) {
       if (isBlockedByGame(action)) return;
       snow.startBlizzard(now());
-      if (game.isActive) return;
+      if (activeGame({ game, race })) return;
       toast.show(MESSAGES.blizzard);
       sfx.play('wind');
     },
@@ -98,7 +112,7 @@ function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, now = (
       if (isBlockedByGame(action)) return;
       const center = hearts.show(stage.toWorld(action.at));
       bursts.spawn(center, HEART_SPARKLE);
-      if (game.isActive) return;
+      if (activeGame({ game, race })) return;
       toast.show(pick(MESSAGES.hearts));
       sfx.play('love');
     },
@@ -109,7 +123,7 @@ function effectHandlers({ stage, bursts, hearts, snow, toast, sfx, game, now = (
 }
 
 /** Entering, leaving and hiding yourself in Card Mode. */
-function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker }) {
+function cardHandlers({ card, game, race, decor, items, toast, openPicker, closePicker }) {
   const exitCard = () => {
     // Esc with the picker open (e.g. C pressed mid-card) only backs out of the picker.
     if (closePicker()) return;
@@ -117,7 +131,7 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
   };
   return {
     cardStart() {
-      if (game.isActive) return; // one mode at a time
+      if (activeGame({ game, race })) return; // one mode at a time
       // Mid-photo (celebrating → preview) the card is finished; the preview has its own New card.
       if (!card.acceptsGestures) return;
       // The yard is free play's: clear it now, not when a layout is picked, so a cancelled
@@ -130,7 +144,8 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
     },
     cardExit: exitCard,
     leave() {
-      if (game.isActive) game.exit();
+      if (race.isActive) race.exit();
+      else if (game.isActive) game.exit();
       else exitCard();
     },
     toggleHideMe() {
@@ -142,10 +157,11 @@ function cardHandlers({ card, game, decor, items, toast, openPicker, closePicker
 }
 
 /** Starting and leaving a Gesture Rush round. */
-function gameHandlers({ card, game, decor, closePicker, challengeSeed = () => undefined, needsPractice = () => false }) {
+function gameHandlers({ card, game, race, decor, closePicker, challengeSeed = () => undefined, needsPractice = () => false }) {
   return {
     gameStart({ seed }) {
       if (card.phase !== 'off') return; // one mode at a time
+      if (race.isActive) return; // one mode at a time
       if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
       closePicker();
       decor.reset();
@@ -157,6 +173,22 @@ function gameHandlers({ card, game, decor, closePicker, challengeSeed = () => un
     },
     gameExit() {
       game.exit();
+    },
+  };
+}
+
+/** Starting and leaving a two-player Gesture Race. */
+function raceHandlers({ card, game, race, decor, closePicker }) {
+  return {
+    raceStart() {
+      if (card.phase !== 'off' || game.isActive) return; // one mode at a time
+      if (race.isActive && race.phase !== 'results') return; // a stray V must not restart a race
+      closePicker();
+      decor.reset();
+      race.start();
+    },
+    raceExit() {
+      race.exit();
     },
   };
 }

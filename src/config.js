@@ -83,6 +83,7 @@ export const MEDIAPIPE = Object.freeze({
   MODEL_URL:
     'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
   NUM_HANDS: 2,
+  RACE_NUM_HANDS: 4, // two players, two hands each; costs frame rate, so only while a race is on
   MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
 });
 
@@ -156,6 +157,25 @@ export const GAME = Object.freeze({
   ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
 });
 
+/** 🏁 Gesture Race: two players, one shared target, first correct gesture scores. Reuses Rush's targets. */
+export const RACE = Object.freeze({
+  PLAYERS: 2,
+  ROUND_S: 60,              // length of a round
+  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
+  STEP_S: 1,                // seconds per countdown number
+  TARGET_LIMIT_S: 4,        // every target gets this long; nobody made it -> the next one
+  POINTS: 1,                // per item target
+  BONUS_POINTS: 3,          // per bonus target (hearts, blizzard)
+  ITEMS: GAME.ITEMS,
+  BONUS_KINDS: GAME.BONUS_KINDS,
+  BONUS_CHANCE: GAME.BONUS_CHANCE,
+  BONUS_MIN_START_S: GAME.BONUS_MIN_START_S,
+  BONUS_GAP_S: GAME.BONUS_GAP_S,
+  BLIZZARD_REST_S: GAME.BLIZZARD_REST_S,
+  HELD_GRACE_S: GAME.HELD_GRACE_S,
+  ITEM_LIFETIME_S: GAME.ITEM_LIFETIME_S,
+});
+
 /** 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/20261204000000_leaderboard.sql. */
 export const LEADERBOARD = Object.freeze({
   SUBMIT_PATH: '/rest/v1/rpc/submit_score',
@@ -208,6 +228,7 @@ export const EVENTS = Object.freeze({
   KEYBOARD_ONLY: 'keyboard_only',
   FIRST_GESTURE: 'first_gesture',       // once per page
   RUSH_FINISHED: 'rush_finished',       // { score, hits }
+  RACE_FINISHED: 'race_finished',       // { scores }
   CHALLENGE_SENT: 'challenge_sent',     // { copied }
   COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
   PRACTICE_DONE: 'practice_done',       // { skipped }

@@ -1,0 +1,148 @@
+/* ---------- Gesture Race: start button, split board, divider, target cards, results ---------- */
+#start-race-btn, #race-again {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #3a2600;
+  background: linear-gradient(180deg, #ffd23f, #f0a500);
+  box-shadow: 0 5px 0 #a06c00, 0 10px 24px rgba(255, 210, 63, 0.35);
+  transition: transform 0.1s;
+}
+#start-race-btn:hover, #race-again:hover { animation: wiggle 0.4s ease-in-out; }
+#start-race-btn:active, #race-again:active { transform: translateY(4px); box-shadow: 0 2px 0 #a06c00; }
+#start-race-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
+/* One mode at a time: a race hides the legend and the other modes' buttons, and they hide its button */
+body.race-mode #legend,
+body.race-mode #card-btn,
+body.race-mode #game-btn,
+body.card-mode #race-btn,
+body.game-mode #race-btn { display: none; }
+
+/* Board: the camera shows through; two halves side by side, each "mine" to one player */
+#race-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  background: transparent;
+  pointer-events: none;
+}
+.race-half {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+}
+/* The name and score sit in each half's outer top corner; the target card stays centred */
+.race-name, .race-score {
+  align-self: flex-start;
+  font-weight: 700;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+.race-half[data-player="1"] .race-name,
+.race-half[data-player="1"] .race-score { align-self: flex-end; }
+.race-name { font-size: clamp(16px, 2vw, 24px); opacity: 0.85; }
+.race-score {
+  margin-top: -10px;
+  font-size: clamp(48px, 7vw, 88px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s;
+}
+.race-score.leading { color: #ffd23f; }
+
+/* Divider: a 2 px line at 50% with the round clock pill at the bottom */
+#race-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.55);
+}
+#race-time {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(10, 15, 40, 0.6);
+  backdrop-filter: blur(6px);
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Target cards: the Rush card's look, one per half */
+.race-target {
+  position: relative;
+  min-width: 180px;
+  padding: 14px 26px 18px;
+  border-radius: 22px;
+  text-align: center;
+  background: rgba(10, 15, 40, 0.72);
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.race-target.bonus {
+  background: linear-gradient(180deg, rgba(120, 80, 0, 0.85), rgba(70, 40, 0, 0.85));
+  border-color: #ffd23f;
+  box-shadow: 0 0 34px rgba(255, 210, 63, 0.6);
+}
+.race-target.bonus .race-target-label { color: #ffd23f; }
+.race-target-label { font-size: 18px; font-weight: 600; opacity: 0.9; }
+.race-target-emoji { display: block; font-size: clamp(56px, 8vw, 96px); line-height: 1.15; }
+.race-target-gesture { font-size: clamp(20px, 2.6vw, 32px); font-weight: 600; }
+.race-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e63946, #ffd23f, #2e9e4f);
+  transform-origin: left center;
+}
+.race-target.pop { animation: target-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.race-target.shake { animation: target-shake 0.4s ease-in-out; }
+
+/* "+300" floating up from the card (reuses points-rise from game-mode.css) */
+.race-pops { position: relative; width: 0; height: 0; }
+.race-pop {
+  position: absolute;
+  left: 0;
+  top: -40px;
+  transform: translateX(-50%);
+  font-size: clamp(28px, 4vw, 48px);
+  font-weight: 700;
+  color: #ffd23f;
+  text-shadow: 0 3px 0 #a06c00, 0 6px 18px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  animation: points-rise 0.9s ease-out forwards;
+}
+
+/* Results: same dimmed look as the Rush results */
+#race-results {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 6, 26, 0.78);
+  backdrop-filter: blur(6px);
+}
+#race-results h2 { margin: 0 0 4px; font-size: 30px; color: #ffd23f; }
+.race-results-scores {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin: 16px 0 20px;
+}
+.race-results-scores div { display: flex; flex-direction: column; font-size: 14px; opacity: 0.85; }
+.race-results-scores b { font-size: clamp(40px, 8vw, 64px); line-height: 1.1; opacity: 1; }

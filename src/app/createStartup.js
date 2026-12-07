@@ -63,6 +63,7 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
   startScreen.onStart(startMagic);
   startScreen.onStartCard(startThen('cardStart'));
   startScreen.onStartGame(startThen('gameStart'));
+  startScreen.onStartRace(startThen('raceStart'));
   startScreen.onKeyboardOnly(() => {
     isKeyboardOnly = true;
     track(EVENTS.KEYBOARD_ONLY);

@@ -14,7 +14,7 @@ import { MAX_FRAME_DT } from '../config.js';
  */
 export function createFrameLoop(deps) {
   const { clock, now, requestFrame, maxFrameDt = MAX_FRAME_DT } = deps;
-  const { qualityFlow, handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items } = deps;
+  const { qualityFlow, handInput, coachFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items } = deps;
   const { bursts, hearts, cursors, cardFlow, decorFlow, stage } = deps;
 
   function tick() {
@@ -29,6 +29,8 @@ export function createFrameLoop(deps) {
     card.update(dt);
     game.update(dt);
     if (game.isActive) gameHud.render(game); // reads score/clock/timer bar; no time of its own
+    race.update(dt);
+    if (race.isActive) raceHud.render(race); // both halves' scores, clock and timer bar
     ambientFlow.update(dt, t); // aurora, smoke, shooting stars, twinkle: free play only
     snow.update(dt, t, nowMs);
     items.update(dt, t, snow.wind);

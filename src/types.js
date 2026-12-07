@@ -19,10 +19,10 @@
  *
  * Something the app should do. Produced by input (gestures, keyboard) and
  * carried out by the action handler. Inputs never touch the scene directly.
- * @typedef {{ type: 'spawn', item: string, at: NormPoint }
- *   | { type: 'hearts', at: NormPoint }
+ * @typedef {{ type: 'spawn', item: string, at: NormPoint, player?: number }
+ *   | { type: 'hearts', at: NormPoint, player?: number }
  *   | { type: 'melt' }
- *   | { type: 'blizzard' }
+ *   | { type: 'blizzard', player?: number }
  *   | { type: 'toggleMute' }
  *   | { type: 'cardStart' }
  *   | { type: 'cardExit' }
@@ -30,9 +30,14 @@
  *   | { type: 'gameStart', seed?: number }
  *   | { type: 'gameExit' }
  *   | { type: 'gameSkipPractice' }
+ *   | { type: 'raceStart' }
+ *   | { type: 'raceExit' }
  *   | { type: 'leave' }} Action
  *
- * `leave` (Esc) backs out of whatever mode is on: the game, else the card.
+ * `player` (spawn, hearts, blizzard) says who made it: 0 left, 1 right. Absent means player 0.
+ * The race's hand input sets it, and Shift on the keyboard sets it to 1.
+ * `raceStart` (V) starts a two-player race; `raceExit` leaves it.
+ * `leave` (Esc) backs out of whatever mode is on: the race, else the game, else the card.
  * `gameStart.seed` replays a challenge's targets; without it the round gets a fresh seed.
  * `gameSkipPractice` (the Skip button) jumps from the first round's practice to the countdown.
  */

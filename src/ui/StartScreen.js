@@ -1,23 +1,25 @@
-/** The start overlay: start, make-a-card, Gesture Rush and keyboard buttons, and a status line. */
+/** The start overlay: start, make-a-card, Gesture Rush, Gesture Race and keyboard buttons, and a status line. */
 export class StartScreen {
   #root;
   #startButton;
   #cardButton;
   #gameButton;
+  #raceButton;
   #keyboardButton;
   #status;
   #challenge;
 
   /**
    * @param {{ root: HTMLElement, startButton: HTMLButtonElement, cardButton: HTMLButtonElement,
-   *   gameButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement,
+   *   gameButton: HTMLButtonElement, raceButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement,
    *   challenge: HTMLElement }} els  `challenge`: the friend's-score banner, hidden until shown
    */
-  constructor({ root, startButton, cardButton, gameButton, keyboardButton, status, challenge }) {
+  constructor({ root, startButton, cardButton, gameButton, raceButton, keyboardButton, status, challenge }) {
     this.#root = root;
     this.#startButton = startButton;
     this.#cardButton = cardButton;
     this.#gameButton = gameButton;
+    this.#raceButton = raceButton;
     this.#keyboardButton = keyboardButton;
     this.#status = status;
     this.#challenge = challenge;
@@ -45,6 +47,11 @@ export class StartScreen {
     this.#gameButton.addEventListener('click', handler);
   }
 
+  /** @param {() => void} handler start the camera, then go straight to a two-player Gesture Race */
+  onStartRace(handler) {
+    this.#raceButton.addEventListener('click', handler);
+  }
+
   /** @param {() => void} handler */
   onKeyboardOnly(handler) {
     this.#keyboardButton.addEventListener('click', handler);
@@ -58,6 +65,7 @@ export class StartScreen {
     this.#startButton.disabled = busy;
     this.#cardButton.disabled = busy;
     this.#gameButton.disabled = busy;
+    this.#raceButton.disabled = busy;
   }
 
   hide() {
