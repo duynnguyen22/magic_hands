@@ -1,13 +1,7 @@
+import { formatClock, replay } from './hudHelpers.js';
+
 /** Body class for Gesture Rush (rules in game-mode.css hide the legend and the card button). */
 const GAME_MODE_CLASS = 'game-mode';
-/** Seconds per minute, for the round clock. */
-const SECONDS_PER_MINUTE = 60;
-
-/** "0:42" from seconds left, rounded up so the clock reads 0:00 only when the round ends. */
-const formatClock = (s) => {
-  const whole = Math.ceil(s);
-  return `${Math.floor(whole / SECONDS_PER_MINUTE)}:${String(whole % SECONDS_PER_MINUTE).padStart(2, '0')}`;
-};
 
 /** The board's inner markup; ids are styled in game-mode.css. */
 const BOARD_HTML = `
@@ -22,16 +16,6 @@ const BOARD_HTML = `
   </div>
   <button id="game-skip" type="button" hidden></button>
   <div id="game-pops"></div>`;
-
-/** Target-card animation classes; only one may be set, or the later CSS rule wins over the other. */
-const TARGET_ANIMATIONS = Object.freeze(['pop', 'shake']);
-
-/** Restarts a CSS animation class on an element, clearing the other animation classes. */
-function replay(el, className) {
-  el.classList.remove(...TARGET_ANIMATIONS, className);
-  void el.offsetWidth; // force reflow so the animation runs again
-  el.classList.add(className);
-}
 
 /**
  * Gesture Rush on-screen board: score, multiplier, round clock, the target card with its

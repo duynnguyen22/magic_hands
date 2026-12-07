@@ -56,18 +56,22 @@
       <li><span>👋</span> Wipe palm <b>❄️ Blizzard</b></li>
       <li><span>🫶</span> Hand heart <b>💖 Love</b></li>
     </ul>
-    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · G game · Esc leave</p>
+    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · G game · V race (Shift+key = right player) · Esc leave</p>
   </aside>
 
   <!-- Card Mode buttons, top-right -->
   <div id="hud-actions">
     <button id="card-btn" class="hud-btn">🎴 Make a card</button>
     <button id="game-btn" class="hud-btn">🎯 Play Rush</button>
+    <button id="race-btn" class="hud-btn">👥 Play together</button>
     <button id="hideme-btn" class="hud-btn" aria-pressed="false" hidden>🙈 Hide me</button>
   </div>
 
   <!-- Gesture Rush: score board and target card (hidden until a round starts) -->
   <div id="game-hud" hidden></div>
+
+  <!-- Gesture Race: split board, one half per player (hidden until a race starts) -->
+  <div id="race-hud" hidden></div>
 
   <div id="toast"></div>
   <div id="coach-hint" role="status" aria-live="polite" hidden></div>
@@ -87,6 +91,19 @@
         <button id="card-new">New card 🎴</button>
       </div>
       <p class="preview-note">Saved on your device only 🔒</p>
+    </div>
+  </div>
+
+  <!-- Gesture Race: who won -->
+  <div id="race-results" hidden>
+    <div class="card">
+      <h2 data-stat="line"></h2>
+      <div class="race-results-scores">
+        <div><span>Left</span><b data-stat="score0">0</b></div>
+        <div><span>Right</span><b data-stat="score1">0</b></div>
+      </div>
+      <button id="race-again" data-stat="playAgain">🔁 Play again</button>
+      <button id="race-back" data-stat="back" class="ghost">Back to free play</button>
     </div>
   </div>
 
@@ -148,6 +165,7 @@
       <button id="start-btn">✨ Start the magic</button>
       <button id="start-card-btn">🎴 Make a card</button>
       <button id="start-game-btn">🎯 Gesture Rush</button>
+      <button id="start-race-btn">👥 Play together</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>
       <!-- Exception to "user text in app/messages.js": this note is static markup with no logic, like the

@@ -9,6 +9,8 @@ export { CardPreview } from './CardPreview.js';
 export { CardHud } from './CardHud.js';
 export { GameHud } from './GameHud.js';
 export { GameResults } from './GameResults.js';
+export { RaceHud } from './RaceHud.js';
+export { RaceResults } from './RaceResults.js';
 export { PhoneGate } from './PhoneGate.js';
 export { SpotHint } from './SpotHint.js';
 export { CoachHint } from './CoachHint.js';

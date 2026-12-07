@@ -36,6 +36,13 @@ export const MESSAGES = Object.freeze({
   playGameButton: '🎯 Play Rush',
   exitGameButton: '✖ Exit game',
   gameGo: 'Go! 🎯',
+  playRaceButton: '👥 Play together',
+  exitRaceButton: '✖ Exit race',
+  raceGo: 'Race! 🏁',
+  racePlayers: Object.freeze(['Left', 'Right']),
+  /** @param {string} name the winning player's label */
+  raceWin: (name) => `${name} wins 🏆`,
+  raceTie: "It's a tie 🤝",
   gameMake: 'Make a',
   /** @param {number} step  @param {number} total */
   practiceLabel: (step, total) => `Practice ${step}/${total}: make a`,
