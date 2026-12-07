@@ -8,16 +8,18 @@ function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(as
   const handlers = {};
   const startScreen = {
     onStart: (fn) => { handlers.start = fn; }, onStartCard: (fn) => { handlers.card = fn; },
-    onStartGame: (fn) => { handlers.game = fn; }, onKeyboardOnly: (fn) => { handlers.keyboard = fn; },
+    onStartGame: (fn) => { handlers.game = fn; }, onStartRace: (fn) => { handlers.race = fn; },
+    onKeyboardOnly: (fn) => { handlers.keyboard = fn; },
     setStatus: vi.fn(), setBusy: vi.fn(), hide: vi.fn(),
   };
   const track = vi.fn();
+  const dispatch = vi.fn();
   const startup = createStartup({
     startScreen, toast: { show: vi.fn() }, sfx: { unlock: vi.fn() },
     dom: { video: {}, bgVideo: {}, cam: { classList: { add: vi.fn() } } },
-    startCamera, createTracker, dispatch: vi.fn(), track,
+    startCamera, createTracker, dispatch, track,
   });
-  return { handlers, track, startScreen, startup };
+  return { handlers, track, startScreen, startup, dispatch };
 }
 
 describe('createStartup: funnel events', () => {
@@ -44,6 +46,22 @@ describe('createStartup: funnel events', () => {
     const { handlers, track } = setup();
     handlers.keyboard();
     expect(track).toHaveBeenCalledWith(EVENTS.KEYBOARD_ONLY);
+  });
+});
+
+describe('createStartup: Gesture Race button', () => {
+  it('starts the camera, then dispatches raceStart', async () => {
+    const { handlers, dispatch, startScreen } = setup();
+    await handlers.race();
+    expect(startScreen.hide).toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith({ type: 'raceStart' });
+  });
+
+  it('does not start a race when the camera failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { handlers, dispatch } = setup({ startCamera: vi.fn(async () => { throw new Error('no'); }) });
+    await handlers.race();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
 

@@ -3,13 +3,13 @@ import { createFrameLoop } from './createFrameLoop.js';
 
 const STEPS = [
   ['qualityFlow', 'update'], ['handInput', 'update'], ['coachFlow', 'update'], ['decor', 'update'], ['card', 'update'], ['game', 'update'],
-  ['gameHud', 'render'], ['ambientFlow', 'update'], ['snow', 'update'], ['items', 'update'], ['bursts', 'update'],
+  ['gameHud', 'render'], ['race', 'update'], ['raceHud', 'render'], ['ambientFlow', 'update'], ['snow', 'update'], ['items', 'update'], ['bursts', 'update'],
   ['hearts', 'update'], ['cursors', 'update'], ['cardFlow', 'update'], ['decorFlow', 'update'],
   ['stage', 'render'], ['cardFlow', 'afterRender'],
 ];
 
 /** Every module a fake that logs `name.method(args)` in call order. */
-function setup({ isGameActive = true, delta = 0.016 } = {}) {
+function setup({ isGameActive = true, isRaceActive = true, delta = 0.016 } = {}) {
   const log = [];
   const deps = { clock: { getDelta: () => delta, elapsedTime: 12 }, now: () => 5000, requestFrame: vi.fn() };
   for (const [name, method] of STEPS) {
@@ -20,6 +20,7 @@ function setup({ isGameActive = true, delta = 0.016 } = {}) {
     });
   }
   deps.game.isActive = isGameActive;
+  deps.race.isActive = isRaceActive;
   deps.snow.wind = 0.5;
   return { deps, log, loop: createFrameLoop({ ...deps, maxFrameDt: 0.05 }) };
 }
@@ -58,5 +59,12 @@ describe('createFrameLoop', () => {
     const { deps, loop } = setup({ isGameActive: false });
     loop.tick();
     expect(deps.gameHud.render).not.toHaveBeenCalled();
+  });
+
+  it('draws the race board only while a race is on', () => {
+    const { deps, loop } = setup({ isRaceActive: false });
+    loop.tick();
+    expect(deps.race.update).toHaveBeenCalledWith(0.016);
+    expect(deps.raceHud.render).not.toHaveBeenCalled();
   });
 });

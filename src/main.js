@@ -37,6 +37,7 @@ import { createAmbientFlow } from './app/ambientMode.js';
 import { DecorPlacement } from './app/DecorPlacement.js';
 import { createCardFlow } from './app/createCardFlow.js';
 import { createGameHooks } from './app/createGameHooks.js';
+import { createRaceSetup } from './app/createRaceSetup.js';
 import { createChallengeFlow } from './app/createChallengeFlow.js';
 import { shouldGatePhone } from './app/deviceGate.js';
 import { CardExport } from './app/CardExport.js';
@@ -59,26 +60,19 @@ import { QualityGovernor } from './app/QualityGovernor.js';
 import { createQualityFlow } from './app/createQualityFlow.js';
 import { MESSAGES } from './app/messages.js';
 
-const CURSOR_COLORS = [0xffd23f, 0x7cf3ff];
+const CURSOR_COLORS = [0xffd23f, 0xffd23f, 0x7cf3ff, 0x7cf3ff]; // one colour per player (race: two hands each)
 
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);
-const dom = {
-  canvas: $('scene'), video: $('video'), bgVideo: $('bg-video'), overlay: $('overlay'), cam: $('cam'),
-  label: $('gesture-label'),
-};
+const dom = { canvas: $('scene'), video: $('video'), bgVideo: $('bg-video'), overlay: $('overlay'), cam: $('cam'), label: $('gesture-label') };
 
 /* ---------- Modules ---------- */
 const env = import.meta.env;
 const envName = env.VITE_VERCEL_ENV ?? env.MODE, sendFetch = (...args) => fetch(...args);
-const events = createEventLog({
-  url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, session: crypto.randomUUID(),
-  baseProps: { env: envName }, fetch: sendFetch,
-});
+const supabase = { url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY };
+const events = createEventLog({ ...supabase, session: crypto.randomUUID(), baseProps: { env: envName }, fetch: sendFetch });
 bindErrorReport(window, dom.canvas, createErrorReport({ track: events.track }));
-const leaderboard = createLeaderboard({
-  url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY, env: envName, fetch: sendFetch,
-});
+const leaderboard = createLeaderboard({ ...supabase, env: envName, fetch: sendFetch });
 const playerName = createPlayerNameStore();
 const stage = new Stage(dom.canvas);
 const { backdrop, twinkleTime, chimneyTop } = buildEnvironment(stage);
@@ -93,7 +87,7 @@ const overlay = new HandOverlay(dom.overlay, dom.video);
 const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
   root: $('start'), startButton: $('start-btn'), cardButton: $('start-card-btn'),
-  gameButton: $('start-game-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
+  gameButton: $('start-game-btn'), raceButton: $('start-race-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
 });
 
 /* ---------- Card Mode ---------- */
@@ -105,8 +99,7 @@ const preview = new CardPreview({
   download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
 });
 const hud = new CardHud({
-  body: document.body, cardButton: $('card-btn'), hideMeButton: $('hideme-btn'),
-  labels: { make: MESSAGES.makeCardButton, exit: MESSAGES.exitCardButton },
+  body: document.body, cardButton: $('card-btn'), hideMeButton: $('hideme-btn'), labels: { make: MESSAGES.makeCardButton, exit: MESSAGES.exitCardButton },
 });
 const exporter = new CardExport({ preview, overlay: cardOverlay, toast, getTemplate: () => card.template });
 const card = new CardMode({
@@ -145,6 +138,14 @@ const game = new RushGame({
   }),
 });
 
+/* ---------- Gesture Race ---------- */
+const { race, raceHud, interpreters } = createRaceSetup({
+  els: { body: document.body, button: $('race-btn'), board: $('race-hud'), results: $('race-results') },
+  dispatch: (action) => dispatch(action), // built below
+  hooks: { stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, backdrop, bgVideo: dom.bgVideo,
+    getTracker: () => startup.getTracker(), track: events.track },
+});
+
 /* ---------- Free play: the yard scene ---------- */
 const placement = new DecorPlacement({ stage, catalog: ITEM_CATALOG, spots: DECOR_SPOTS });
 const decor = new DecorScene({
@@ -152,13 +153,13 @@ const decor = new DecorScene({
 });
 const decorFlow = createDecorFlow({
   decor, placement, hint: new SpotHint($('decor-hint')),
-  isFreePlay: () => card.phase === 'off' && !game.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
+  isFreePlay: () => card.phase === 'off' && !game.isActive && !race.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
 });
-const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), card, game });
+const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), card, game, race });
 
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
-  card, game, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
+  card, game, race, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
   challengeSeed: challengeFlow.challengeSeed, needsPractice: () => !hasPracticed(),
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
@@ -171,8 +172,7 @@ window.addEventListener('resize', () => cardFlow.resize());
 
 /* ---------- Start-up ---------- */
 const startup = createStartup({
-  startScreen, toast, sfx, dom, startCamera, createTracker: (opts) => HandTracker.create(opts), dispatch,
-  track: events.track,
+  startScreen, toast, sfx, dom, startCamera, createTracker: (opts) => HandTracker.create(opts), dispatch, track: events.track,
 });
 const keys = createKeyRoundTracker({ game }); // a round a key helped never posts to the board
 const leaderboardFlow = createLeaderboardFlow({
@@ -185,16 +185,16 @@ bindKeyboard(window, (action) => { keys.note(action); dispatch(action); });
 
 /* ---------- Main loop ---------- */
 const handInput = createHandInput({
-  video: dom.video, overlay, interpreter, cursors, stage, card, picker, label: dom.label, dispatch, events,
+  video: dom.video, overlay, interpreter, interpreters, race, cursors, stage, card, picker, label: dom.label, dispatch, events,
   getTracker: startup.getTracker,
 });
+const lightMeter = createLightMeter({ video: dom.video, canvas: document.createElement('canvas') });
 const coachFlow = createCoachFlow({
-  coach: new HandCoach(), hint: new CoachHint($('coach-hint')), getTracker: startup.getTracker, track: events.track,
-  lightMeter: createLightMeter({ video: dom.video, canvas: document.createElement('canvas') }),
+  coach: new HandCoach(), hint: new CoachHint($('coach-hint')), getTracker: startup.getTracker, track: events.track, lightMeter,
 });
 const qualityFlow = createQualityFlow({ governor: new QualityGovernor(), stage, snow, handInput, track: events.track });
 createFrameLoop({
   clock: new Clock(), now: () => performance.now(), requestFrame: (fn) => requestAnimationFrame(fn),
-  qualityFlow, handInput, coachFlow, decor, card, game, gameHud, ambientFlow, snow, items, bursts, hearts, cursors,
+  qualityFlow, handInput, coachFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items, bursts, hearts, cursors,
   cardFlow, decorFlow, stage,
 }).tick();
