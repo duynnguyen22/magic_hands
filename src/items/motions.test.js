@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MOTIONS } from './motions.js';
+import { MOTIONS, startLunge } from './motions.js';
 
 const WORLD = { groundY: -4, halfWidth: 8, edgeMargin: 1, gravity: 18, wind: 0, flyS: 0.6 };
 const makeObj = (x = 0, y = 0) => ({ position: { x, y, z: 0 } });
@@ -66,5 +66,58 @@ describe('tumble motion', () => {
   it('ignores the side walls', () => {
     const { obj } = runTumble(0.5, 7.5, 6);
     expect(Math.abs(obj.position.x)).toBeGreaterThan(WORLD.halfWidth - WORLD.edgeMargin);
+  });
+});
+
+describe('lunge motion', () => {
+  const TIMING = { LUNGE_S: 1, HOLD_S: 1, RETURN_S: 1 };
+  const DT = 0.05;
+
+  function pinned() {
+    const obj = { position: { x: 3, y: -2, z: 0.5 } };
+    const state = { motion: 'fly', landed: true, flight: 0.6, size: 1, target: () => ({ x: 3, y: -2 }) };
+    startLunge(state, { from: obj.position, to: { x: 5, y: 0, z: 0 }, peakScale: 4, timing: TIMING });
+    return { obj, state };
+  }
+
+  function run(obj, state, seconds) {
+    const world = { ...WORLD, flyS: 0.6 };
+    for (let i = 0; i < Math.round(seconds / DT); i++) MOTIONS[state.motion].step(obj, state, DT, 0, world);
+  }
+
+  it('grows to the peak at the lunge point after LUNGE_S', () => {
+    const { obj, state } = pinned();
+    run(obj, state, 1);
+    expect(obj.position.x).toBeCloseTo(5, 2);
+    expect(obj.position.y).toBeCloseTo(0, 2);
+    expect(state.size).toBeCloseTo(4, 2);
+  });
+
+  it('holds at the peak until HOLD_S is over', () => {
+    const { obj, state } = pinned();
+    run(obj, state, 1.9);
+    expect(obj.position.x).toBeCloseTo(5, 2);
+    expect(obj.position.y).toBeCloseTo(0, 2);
+    expect(state.size).toBeCloseTo(4, 2);
+  });
+
+  it('returns to its spot at its base size and pins there as fly', () => {
+    const { obj, state } = pinned();
+    run(obj, state, 3.05);
+    expect(obj.position.x).toBeCloseTo(3, 2);
+    expect(obj.position.y).toBeCloseTo(-2, 2);
+    expect(obj.position.z).toBeCloseTo(0.5, 2);
+    expect(state.size).toBeCloseTo(1, 2);
+    expect(state.motion).toBe('fly');
+    expect(state.landed).toBe(true);
+    expect(state.lunge).toBeUndefined();
+  });
+
+  it('restarting mid-lunge keeps the original base size', () => {
+    const { obj, state } = pinned();
+    run(obj, state, 1);
+    startLunge(state, { from: obj.position, to: { x: 5, y: 0, z: 0 }, peakScale: 4, timing: TIMING });
+    expect(state.lunge.baseSize).toBe(1);
+    expect(state.lunge.peakSize).toBe(4);
   });
 });

@@ -1,4 +1,4 @@
-import { randFloat } from '../utils/math.js';
+import { randFloat, easeOutBack } from '../utils/math.js';
 
 /**
  * How items move after they spawn (strategy pattern). To add a new kind of
@@ -16,6 +16,9 @@ import { randFloat } from '../utils/math.js';
  * @property {() => {x:number,y:number}} [target]  Fly destination (world), re-read each frame.
  * @property {number} [flight]  Seconds spent flying.
  * @property {boolean} [landed]
+ * @property {{age:number, from:{x:number,y:number,z:number}, to:{x:number,y:number,z:number},
+ *   baseSize:number, peakSize:number, timing:{LUNGE_S:number,HOLD_S:number,RETURN_S:number}}} [lunge]
+ *   A running lunge (card mode): out to `to` and big, hold, then back to the spot.
  *
  * @typedef {object} MotionWorld
  * @property {number} groundY  @property {number} halfWidth  @property {number} edgeMargin
@@ -84,6 +87,57 @@ function tumbleStep(obj, state, dt, t, world) {
   if (obj.position.y < world.groundY - TUMBLE_EXIT_DEPTH) state.melt = 1;
 }
 
+const lerp = (a, b, k) => a + (b - a) * k;
+const smoothstep = (k) => k * k * (3 - 2 * k); // eases the return without overshooting the spot
+
+/**
+ * Starts a lunge on a pinned item: it jumps toward `to`, grows, holds, then returns to its spot.
+ * @param {ItemState} state
+ * @param {{ from: {x:number,y:number,z:number}, to: {x:number,y:number,z:number}, peakScale: number,
+ *   timing: {LUNGE_S:number,HOLD_S:number,RETURN_S:number} }} opts
+ */
+export function startLunge(state, { from, to, peakScale, timing }) {
+  // A restart keeps the size the item had before the first lunge, so sizes never compound.
+  const baseSize = state.lunge ? state.lunge.baseSize : state.size;
+  state.motion = 'lunge';
+  state.lunge = {
+    age: 0,
+    from: { x: from.x, y: from.y, z: from.z },
+    to: { x: to.x, y: to.y, z: to.z },
+    baseSize,
+    peakSize: baseSize * peakScale,
+    timing,
+  };
+}
+
+function lungeStep(obj, state, dt, t, world) {
+  const L = state.lunge;
+  L.age += dt;
+  const { LUNGE_S, HOLD_S, RETURN_S } = L.timing;
+  const goOut = Math.min(1, L.age / LUNGE_S);
+  const back = Math.min(1, Math.max(0, (L.age - LUNGE_S - HOLD_S) / RETURN_S));
+  if (back === 0) {
+    const k = easeOutBack(goOut);
+    obj.position.x = lerp(L.from.x, L.to.x, k);
+    obj.position.y = lerp(L.from.y, L.to.y, k);
+    obj.position.z = lerp(L.from.z, L.to.z, k);
+    state.size = lerp(L.baseSize, L.peakSize, k);
+    return;
+  }
+  const spot = state.target();
+  const k = smoothstep(back);
+  obj.position.x = lerp(L.to.x, spot.x, k);
+  obj.position.y = lerp(L.to.y, spot.y, k);
+  obj.position.z = lerp(L.to.z, L.from.z, k);
+  state.size = lerp(L.peakSize, L.baseSize, k);
+  if (back >= 1) {
+    state.motion = 'fly';
+    state.landed = true;
+    state.flight = world.flyS;
+    delete state.lunge;
+  }
+}
+
 /** @type {Readonly<Record<string, Motion>>} */
 export const MOTIONS = Object.freeze({
   /** Drops, bounces a little, settles. */
@@ -101,6 +155,11 @@ export const MOTIONS = Object.freeze({
   fly: {
     minLift: () => 0,
     step: flyStep,
+  },
+  /** Pinned card item lunges at the camera, holds big, returns (see startLunge). */
+  lunge: {
+    minLift: () => 0,
+    step: lungeStep,
   },
   /** Flung sideways and down off-screen, then removed (card mode, no free spot). */
   tumble: {
