@@ -1,11 +1,13 @@
 import { MESSAGES } from './messages.js';
 import { frameCard } from '../card/composeCard.js';
+import { composeStrip } from '../card/composeStrip.js';
 import { photoCrack } from '../card/crackPattern.js';
 import { sanitizeName, saveName } from '../card/cardText.js';
 import { downloadBlob } from '../share/downloadBlob.js';
 
-/** Name of the saved PNG. */
+/** Names of the saved PNGs. */
 const FILENAME = 'magic-hands-card.png';
+const STRIP_FILENAME = 'magic-hands-strip.png';
 /** Wait this long after the last keystroke before re-lettering the card (PNG encoding isn't free). */
 const NAME_REPAINT_MS = 150;
 
@@ -27,6 +29,10 @@ export class CardExport {
   /** @type {Promise<Blob> | null} encoded early so Download starts while the click still counts as a user gesture */
   #png = null;
   #repaintTimer = 0;
+  /** @type {HTMLCanvasElement[] | null} a scare's photobooth frames (frameless), or null */
+  #stripPhotos = null;
+  /** @type {Promise<Blob> | null} the lettered strip, encoded early like #png */
+  #stripPng = null;
 
   /**
    * @param {object} deps
@@ -42,6 +48,7 @@ export class CardExport {
     this.#getTemplate = getTemplate;
     preview.onNameChange((raw) => this.#onNameChange(raw));
     preview.onDownload(() => this.#save(async (png) => downloadBlob(png, FILENAME)));
+    preview.onDownloadStrip(() => this.#save(async (png) => downloadBlob(png, STRIP_FILENAME), () => this.#stripPng));
   }
 
   /**
@@ -67,13 +74,16 @@ export class CardExport {
   /**
    * Shows the preview for a freshly taken photo.
    * @param {HTMLCanvasElement} photo from composeCard({ paintFrame: false })
+   * @param {{ stripPhotos?: HTMLCanvasElement[] | null }} [opts]  a scare's photobooth frames, the photo last
    */
-  open(photo) {
+  open(photo, { stripPhotos = null } = {}) {
     clearTimeout(this.#repaintTimer);
     this.#repaintTimer = 0;
     this.#photo = photo;
+    this.#stripPhotos = stripPhotos;
     this.#letter();
     this.#preview.open(this.#final, this.#name);
+    this.#preview.setStripAvailable(Boolean(stripPhotos));
   }
 
   #onNameChange(raw) {
@@ -99,14 +109,19 @@ export class CardExport {
     this.#final = frameCard(this.#photo, template, { name: this.#name, date: this.#date, crack: photoCrack(template) });
     this.#png = toPngBlob(this.#final);
     this.#png.catch(() => {}); // reported by #save when a button actually needs it
+    this.#stripPng = this.#stripPhotos ? toPngBlob(composeStrip(this.#stripPhotos, template, {
+      name: this.#name, date: this.#date, createCanvas: makeCanvas,
+    })) : null;
+    this.#stripPng?.catch(() => {}); // same as #png
   }
 
-  /** Runs `use` with the current PNG. A button click is a user-facing edge: show failures, don't throw. */
-  async #save(use) {
-    this.#flushName();
-    if (!this.#png) return;
+  /** Runs `use` with the current PNG (the card's, or what `getPng` picks). A button click is a user-facing edge: show failures, don't throw. */
+  async #save(use, getPng = () => this.#png) {
+    this.#flushName(); // re-letters first, so getPng reads the PNG with the current name
+    const png = getPng();
+    if (!png) return;
     try {
-      await use(await this.#png);
+      await use(await png);
     } catch (err) {
       console.error(err);
       this.#toast.show(MESSAGES.saveFailed);
@@ -119,4 +134,12 @@ function toPngBlob(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('Could not encode the card as PNG'))), 'image/png');
   });
+}
+
+/** A blank canvas of a size. @param {number} w @param {number} h @returns {HTMLCanvasElement} */
+function makeCanvas(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return canvas;
 }

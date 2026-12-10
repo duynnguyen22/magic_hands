@@ -1,24 +1,33 @@
 import { RACE } from '../config.js';
 import { clamp } from '../utils/math.js';
 import { randomSeed, seededRng } from '../utils/seededRng.js';
-import { matchesTarget, pickTarget } from './rushTargets.js';
+import { matchesTarget } from './rushTargets.js';
+import { TargetQueue } from './TargetQueue.js';
+import { finalSecondCrossed } from './finalSeconds.js';
+import { isDoubleTime, nextStreaks, racePoints } from './raceScoring.js';
 
 /** @typedef {import('./raceTypes.js').RacePhase} RacePhase  @typedef {import('./raceTypes.js').RaceTarget} RaceTarget */
 
-/** Gesture Race phase machine: count down, play a timed round for one shared target, show results. Pure. */
+/** Phases in which the shared target is up and gestures score. */
+const LIVE = new Set(['playing', 'suddenDeath']);
+
+/**
+ * Gesture Race phase machine: count down, play a timed round for one shared target (double points in
+ * its last seconds), break a tie with sudden death, show results. Pure.
+ */
 export class RaceGame {
   #hooks; #rules; #makeRng; #newSeed;
-  #rng = null;
+  #queue = null;   // this round's targets, drawn from its seed's rng
   #phase = 'off';
   #clockS = 0;     // time since construction, advanced only by update(dt)
-  #elapsedS = 0;   // time in the current countdown step
+  #elapsedS = 0;   // time in the current countdown step or in sudden death
   #count = 0;
-  #roundS = 0;     // time into the round
+  #roundS = 0;     // time into the round (stops at ROUND_S; sudden death has no clock)
   #target = null;
   #targetAgeS = 0;
-  #lastBonusS = -Infinity;
   #lastBlizzardS = -Infinity; // round time of the last blizzard offered, hit or not
   #scores = [];
+  #streaks = [];  // per player: points in a row (another player's point breaks it)
   #lastHits = []; // per player: { item, atS }, for the held-pose grace
 
   /**
@@ -31,18 +40,17 @@ export class RaceGame {
     this.#resetScores();
   }
 
-  /** @returns {RacePhase} */
-  get phase() { return this.#phase; }
+  /** @returns {RacePhase} */ get phase() { return this.#phase; }
   get isActive() { return this.#phase !== 'off'; }
-  get isPlaying() { return this.#phase === 'playing'; }
-  /** Gestures count only while playing. */
-  get acceptsActions() { return this.isPlaying; }
-  /** @returns {RaceTarget | null} */
-  get target() { return this.#target; }
-  /** A copy: one score per player. */
-  get scores() { return [...this.#scores]; }
-  /** Seconds left in the round. */
-  get timeLeftS() { return Math.max(0, this.#rules.ROUND_S - this.#roundS); }
+  /** The target is up: normal time or sudden death. */ get isPlaying() { return LIVE.has(this.#phase); }
+  /** Gestures count only while playing. */ get acceptsActions() { return this.isPlaying; }
+  /** @returns {RaceTarget | null} */ get target() { return this.#target; }
+  /** @returns {RaceTarget | null} the target after this one (the HUD's "Next" preview) */
+  get upcoming() { return this.isPlaying ? this.#queue.upcoming : null; }
+  /** A copy: one score per player. */ get scores() { return [...this.#scores]; }
+  /** A copy: each player's points in a row. */ get streaks() { return [...this.#streaks]; }
+  /** Seconds left in the round. */ get timeLeftS() { return Math.max(0, this.#rules.ROUND_S - this.#roundS); }
+  /** Points count double now (the last seconds of normal time). */ get isDoublePoints() { return this.#phase === 'playing' && isDoubleTime(this.timeLeftS, this.#rules); }
   /** Share of the current target's time still left, 1 → 0. */
   get targetLeftRatio() {
     return this.isPlaying ? clamp(1 - this.#targetAgeS / this.#rules.TARGET_LIMIT_S, 0, 1) : 0;
@@ -59,10 +67,10 @@ export class RaceGame {
    * @param {number} [seed]  a new one when omitted
    */
   start(seed = this.#newSeed()) {
-    this.#rng = this.#makeRng(seed >>> 0);
+    this.#queue = new TargetQueue(this.#makeRng(seed >>> 0), this.#rules);
     this.#resetScores();
     this.#roundS = 0; this.#target = null; this.#targetAgeS = 0;
-    this.#lastBonusS = -Infinity; this.#lastBlizzardS = -Infinity;
+    this.#lastBlizzardS = -Infinity;
     this.#enter('countdown');
     this.#showCount(this.#rules.COUNTDOWN_FROM);
   }
@@ -92,7 +100,7 @@ export class RaceGame {
   update(dt) {
     this.#clockS += dt;
     if (this.#phase === 'countdown') this.#stepCountdown(dt);
-    else if (this.#phase === 'playing') this.#stepRound(dt);
+    else if (this.isPlaying) this.#stepRound(dt);
   }
 
   #stepCountdown(dt) {
@@ -107,26 +115,52 @@ export class RaceGame {
   }
 
   #stepRound(dt) {
-    this.#roundS += dt;
     this.#targetAgeS += dt;
-    if (this.#roundS >= this.#rules.ROUND_S) {
-      this.#enter('results');
-      this.#hooks.onEnd?.({ scores: this.scores, winner: this.leader });
-    } else if (this.#targetAgeS >= this.#rules.TARGET_LIMIT_S) {
+    if (this.#phase === 'playing') this.#stepClock(dt);
+    else this.#stepSuddenDeath(dt);
+    if (this.isPlaying && this.#targetAgeS >= this.#rules.TARGET_LIMIT_S) {
       this.#hooks.onTimeout?.({ target: this.#target });
       this.#nextTarget();
     }
   }
 
+  /** Normal time: final-second ticks, the double-points finale, and the end (or a tiebreak). */
+  #stepClock(dt) {
+    const leftBeforeS = this.timeLeftS;
+    const wasDouble = this.isDoublePoints;
+    this.#roundS = Math.min(this.#rules.ROUND_S, this.#roundS + dt);
+    const second = finalSecondCrossed(leftBeforeS, this.timeLeftS, this.#rules.FINAL_S);
+    if (second !== null) this.#hooks.onFinalSecond?.(second);
+    if (!wasDouble && this.isDoublePoints) this.#hooks.onDoublePoints?.();
+    if (this.#roundS < this.#rules.ROUND_S) return;
+    if (this.leader === null) this.#enter('suddenDeath');
+    else this.#finish();
+  }
+
+  /** Sudden death has no clock, only a cap: nobody scoring by then stays a tie. */
+  #stepSuddenDeath(dt) {
+    this.#elapsedS += dt;
+    if (this.#elapsedS >= this.#rules.SUDDEN_DEATH_MAX_S) this.#finish();
+  }
+
   #hit(player, action) {
     const target = this.#target;
-    const points = target.isBonus ? this.#rules.BONUS_POINTS : this.#rules.POINTS;
+    this.#streaks = nextStreaks(this.#streaks, player);
+    const { points, streakBonus } = racePoints(
+      { isBonus: target.isBonus, isDouble: this.isDoublePoints, streak: this.#streaks[player] }, this.#rules,
+    );
     this.#scores[player] += points;
     // Everyone gets the grace: the slower player is still holding the pose the point just went for.
     if (target.item) this.#lastHits = this.#lastHits.map(() => ({ item: target.item, atS: this.#clockS }));
-    this.#hooks.onHit?.({ player, target, points, scores: this.scores, at: action.at });
-    this.#nextTarget();
+    this.#hooks.onHit?.({ player, target, points, streakBonus, streak: this.#streaks[player], scores: this.scores, at: action.at });
+    if (this.#phase === 'suddenDeath') this.#finish();
+    else this.#nextTarget();
     return 'hit';
+  }
+
+  #finish() {
+    this.#enter('results');
+    this.#hooks.onEnd?.({ scores: this.scores, winner: this.leader });
   }
 
   /** A held pose fires again every GESTURE.REPEAT_MS; each repeat extends the grace. */
@@ -138,22 +172,17 @@ export class RaceGame {
   }
 
   #resetScores() {
-    this.#scores = Array.from({ length: this.#rules.PLAYERS }, () => 0);
-    this.#lastHits = Array.from({ length: this.#rules.PLAYERS }, () => ({ item: null, atS: -Infinity }));
+    const perPlayer = (make) => Array.from({ length: this.#rules.PLAYERS }, make);
+    this.#scores = perPlayer(() => 0);
+    this.#streaks = perPlayer(() => 0);
+    this.#lastHits = perPlayer(() => ({ item: null, atS: -Infinity }));
   }
 
   #nextTarget() {
-    const target = pickTarget(
-      {
-        previous: this.#target, elapsedS: this.#roundS, lastBonusS: this.#lastBonusS,
-        lastBlizzardS: this.#lastBlizzardS, rng: this.#rng,
-      },
-      this.#rules,
-    );
-    if (target.isBonus) this.#lastBonusS = this.#roundS;
+    const target = this.#queue.next({ current: this.#target, elapsedS: this.#roundS, lastBlizzardS: this.#lastBlizzardS });
     this.#target = target;
     this.#targetAgeS = 0;
-    this.#hooks.onTarget?.({ target, limitS: this.#rules.TARGET_LIMIT_S });
+    this.#hooks.onTarget?.({ target, upcoming: this.#queue.upcoming, limitS: this.#rules.TARGET_LIMIT_S });
   }
 
   #enter(phase) {

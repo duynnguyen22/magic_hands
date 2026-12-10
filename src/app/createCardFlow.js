@@ -1,6 +1,7 @@
 import { MESSAGES } from './messages.js';
 import { cardToScreen } from '../card/cardGeometry.js';
 import { composeCard } from '../card/composeCard.js';
+import { STRIP_SNAPS } from '../card/scareBeats.js';
 import { formatCardDate, loadName } from '../card/cardText.js';
 import { gestureForItem } from '../gestures/gestureMap.js';
 import { keyForItem } from '../input/keyboard.js';
@@ -27,11 +28,14 @@ const CARD_FONTS = Object.freeze(['700 1em Fredoka', '600 1em Fredoka']);
  * @param {{ load: (font: string) => Promise<unknown> } | undefined} deps.fonts  document.fonts
  * @param {() => Date} [deps.today]
  * @returns {{ openPicker: () => void, closePicker: () => boolean, requestCapture: () => void,
- *   update: () => void, afterRender: () => void, resize: () => void }}
+ *   requestSnap: (index: number) => void, update: () => void, afterRender: () => void, resize: () => void }}
  */
 export function createCardFlow(deps) {
   const { card, stage, overlay, picker, preview, toast } = deps;
   let isCapturePending = false;
+  let pendingSnap = null; // a photobooth-strip frame to take after the next render
+  /** @type {HTMLCanvasElement[]} the scare's strip frames so far; the capture photo is the last */
+  let snaps = [];
 
   picker.onPick((templateId) => startCard(deps, templateId));
   preview.onRetake(() => card.retake());
@@ -53,15 +57,25 @@ export function createCardFlow(deps) {
     requestCapture() {
       isCapturePending = true;
     },
+    /** CardMode hook target: take strip frame `index` after the next render. @param {number} index */
+    requestSnap(index) {
+      pendingSnap = index;
+    },
     /** Per frame, before render: glow + gesture emoji over the next empty spot. Needs no dt/t (AGENTS.md rule 10). */
     update() {
       showHint(deps);
     },
     /** Per frame, right after stage.render(): compose the photo if one was asked for. */
     afterRender() {
+      if (pendingSnap !== null) {
+        if (pendingSnap === 0) snaps = []; // a new scare (or a retake's) starts a new strip
+        if (card.phase === 'scaring') snaps[pendingSnap] = takePhoto(deps);
+        pendingSnap = null;
+      }
       if (!isCapturePending) return;
       isCapturePending = false;
-      if (card.phase === 'capturing') capture(deps);
+      if (card.phase === 'capturing') capture(deps, snaps);
+      snaps = [];
     },
     /** Window resized: move the card window to the new rect (pinned items follow by themselves). */
     resize() {
@@ -94,9 +108,9 @@ function showHint({ card, stage, overlay, bgVideo }) {
   overlay.setHint(cardToScreen(spot, stage.cardRect()), gestureForItem(spot.item) ?? '', key);
 }
 
-/** Must run in the same frame as stage.render(), before three.js clears the canvas. */
-function capture({ card, stage, countdown, sfx, bgVideo, exporter }) {
-  const photo = composeCard({
+/** The frameless photo of this frame: camera (unless hidden) + 3D scene. Same frame as stage.render() only. */
+function takePhoto({ card, stage, bgVideo }) {
+  return composeCard({
     video: card.hideMe ? null : bgVideo,
     sceneCanvas: stage.renderer.domElement,
     rect: stage.cardRect(),
@@ -104,8 +118,18 @@ function capture({ card, stage, countdown, sfx, bgVideo, exporter }) {
     template: card.template,
     paintFrame: false,
   });
+}
+
+/**
+ * Must run in the same frame as stage.render(), before three.js clears the canvas. A scare that snapped every strip
+ * frame also gets its photobooth strip (the photo is its last frame).
+ */
+function capture(deps, snaps) {
+  const { card, countdown, sfx, exporter } = deps;
+  const photo = takePhoto(deps);
   countdown.flash();
   sfx.play('shutter');
   card.captured();
-  exporter.open(photo);
+  const isStripComplete = snaps.length === STRIP_SNAPS && snaps.every(Boolean);
+  exporter.open(photo, { stripPhotos: isStripComplete ? [...snaps, photo] : null });
 }

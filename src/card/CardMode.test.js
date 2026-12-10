@@ -30,7 +30,7 @@ let calls;
 let m;
 
 function recordingHooks() {
-  calls = { onPhase: [], onPlace: [], onReject: [], onCountdown: [], onCapture: [], onReset: [], onLunge: [] };
+  calls = { onPhase: [], onPlace: [], onReject: [], onCountdown: [], onCapture: [], onReset: [], onLunge: [], onSnap: [] };
   return Object.fromEntries(Object.keys(calls).map((k) => [k, (arg) => calls[k].push(arg)]));
 }
 
@@ -205,6 +205,12 @@ describe('CardMode scare finale', () => {
     expect(calls.onCapture).toHaveLength(1);
     expect(calls.onLunge).toHaveLength(1);
     expect(calls.onCountdown).toEqual([]);
+  });
+  it('snaps three photobooth-strip frames around the lunge, all before the capture', () => {
+    fillScare(m);
+    for (let i = 0; i < 40; i++) m.update(0.1);
+    expect(calls.onSnap).toEqual([{ index: 0 }, { index: 1 }, { index: 2 }]);
+    expect(calls.onCapture).toHaveLength(1);
   });
   it('retake on a scare card scares again after STILL_S only (the snowman is already in place)', () => {
     fillScare(m); m.update(4); m.captured();

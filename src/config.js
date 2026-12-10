@@ -69,6 +69,18 @@ export const BACKDROP = Object.freeze({
 });
 
 /**
+ * 🔥 Gesture Rush flow state: the backdrop answers the streak multiplier (app/ambientMode). At x1 the sky stays calm
+ * so targets read easily; each multiplier tier brings up the aurora and quickens the snow.
+ */
+export const FLOW = Object.freeze({
+  AURORA_OPACITY: 0.8,    // aurora opacity at the top multiplier
+  AURORA_SPEED_UP: 3,     // aurora and twinkle drift this many times faster at the top multiplier
+  SNOW_SPEED_UP: 1.8,     // snow falls this many times faster at the top multiplier
+  EASE: 2,                // how quickly the sky follows the level (per s)
+  BREAK_MIN_STREAK: 3,    // losing a streak at least this long cuts the aurora and shakes the view
+});
+
+/**
  * Quality steps for slow laptops (integrated GPUs): when the frame rate stays low, step down one
  * level, never back up (app/QualityGovernor). Level 0 is the full look.
  */
@@ -101,10 +113,14 @@ export const CARD = Object.freeze({
   // Card-space rectangle (0..1) where the face should sit
   FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
   // Surprise! finale: the last snowman creeps in, then lunges at the camera (seconds unless noted)
+  // 🎞️ The Surprise! photobooth strip: the scare's 4 frames stacked, export px.
+  STRIP: Object.freeze({ FRAME_WIDTH: 480, PAD: 36, GAP: 20, FOOTER: 150 }),
   SCARE: Object.freeze({
     STILL_S: 0.6,      // the calm pause before the snowman moves
     LUNGE_S: 0.5,      // how long the snowman takes to lunge to PEAK_POINT
     REACT_S: 0.4,      // the player's reaction beat: the photo is taken this long into the peak
+    STRIP_LEAD_S: 0.25, // the photobooth strip's calm frame is taken this long before the lunge (its other frames:
+                        // mid-lunge, the impact, and the reaction photo itself)
     HOLD_S: 1.0,       // how long the snowman stays at its peak
     RETURN_S: 0.5,     // the snowman slides back to its spot
     PEAK_SCALE: 2.6,   // multiplies the placed size at the peak (x times bigger)

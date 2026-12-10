@@ -9,6 +9,7 @@ function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(as
   const startScreen = {
     onStart: (fn) => { handlers.start = fn; }, onStartCard: (fn) => { handlers.card = fn; },
     onStartGame: (fn) => { handlers.game = fn; }, onStartRace: (fn) => { handlers.race = fn; },
+    onStartDaily: (fn) => { handlers.daily = fn; },
     onKeyboardOnly: (fn) => { handlers.keyboard = fn; },
     setStatus: vi.fn(), setBusy: vi.fn(), hide: vi.fn(),
   };

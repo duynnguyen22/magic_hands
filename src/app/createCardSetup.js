@@ -27,7 +27,7 @@ export function createCardSetup({ els, dispatch, hooks }) {
   const picker = new LayoutPicker(els.picker, CARD_TEMPLATES, { cancelButton: els.pickerCancel });
   const preview = new CardPreview({
     root: els.preview, image: els.previewImage, nameInput: els.nameInput,
-    download: els.download, retake: els.retake, newCard: els.newCard,
+    download: els.download, downloadStrip: els.downloadStrip, retake: els.retake, newCard: els.newCard,
   });
   const hud = new CardHud({
     body: els.body, cardButton: els.cardButton, hideMeButton: els.hideMeButton,
@@ -38,7 +38,7 @@ export function createCardSetup({ els, dispatch, hooks }) {
     hasCamera: () => Boolean(bgVideo.srcObject),
     hooks: createCardHooks({
       stage, items, catalog, bursts, toast, sfx, overlay, countdown, preview, hud, backdrop, bgVideo, shakeTarget,
-      requestCapture: () => cardFlow.requestCapture(), getCard: () => card,
+      requestCapture: () => cardFlow.requestCapture(), requestSnap: (i) => cardFlow.requestSnap(i), getCard: () => card,
     }),
   });
   const cardFlow = createCardFlow({ card, stage, overlay, picker, preview, exporter, countdown, toast, sfx, bgVideo, fonts });

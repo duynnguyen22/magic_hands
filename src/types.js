@@ -28,6 +28,7 @@
  *   | { type: 'cardExit' }
  *   | { type: 'toggleHideMe' }
  *   | { type: 'gameStart', seed?: number }
+ *   | { type: 'gameDaily' }
  *   | { type: 'gameExit' }
  *   | { type: 'gameSkipPractice' }
  *   | { type: 'raceStart' }
@@ -38,7 +39,8 @@
  * The race's hand input sets it, and Shift on the keyboard sets it to 1.
  * `raceStart` (V) starts a two-player race; `raceExit` leaves it.
  * `leave` (Esc) backs out of whatever mode is on: the race, else the game, else the card.
- * `gameStart.seed` replays a challenge's targets; without it the round gets a fresh seed.
+ * `gameStart.seed` replays a challenge's targets; without it the round gets a fresh seed. `gameDaily` starts a round on
+ * today's Daily challenge seed (game/dailyChallenge).
  * `gameSkipPractice` (the Skip button) jumps from the first round's practice to the countdown.
  */
 export {};

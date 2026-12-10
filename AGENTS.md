@@ -26,7 +26,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvm
 for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
 A second job runs `npm run test:e2e` beside it and keeps the Playwright report for 7 days when it fails.
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `Esc` (leave the race, game or card). Shift+digit reads the physical digit key (`event.code`), so `Shift+1` spawns in every mode and AZERTY digit keys spawn without Shift.
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `D` (today's Daily Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `Esc` (leave the race, game or card). Shift+digit reads the physical digit key (`event.code`), so `Shift+1` spawns in every mode and AZERTY digit keys spawn without Shift.
 
 ## Architecture
 
@@ -52,6 +52,8 @@ src/
                        (start screen privacy note).
   app/
     createActionHandler.js  Carries out Actions (spawn, melt, hearts, card, game…) + sound/toast/sparkles.
+    gameHandlers.js         The Rush Actions for createActionHandler (start, daily, skip practice, exit); kept apart for its
+                            200-line limit.
     createDecorHooks.js     DecorScene hooks: items fly to yard spots or tumble off, confetti, sound.
     DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
                             a stacked spot on its base's placed size.
@@ -126,34 +128,44 @@ src/
     crackPattern.js      Pure: the seeded Surprise! crack in card space; `photoCrack(template)` = its settled state for the photo.
     paintCrack.js        Canvas 2D: a crack at a growth fraction, with its impact starburst; chips falling or settled as gaps.
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
+    scareBeats.js        Pure: a scare's ordered beats from the lunge time (3 strip snaps, lunge, crack, capture).
+    composeStrip.js      The Surprise! photobooth strip: 4 frames (3 snaps + the photo) stacked, title + name · date footer
+                         (pure stripLayout + Canvas 2D).
     cardText.js          Name sanitising/storage and the card date.
   game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
-    RaceGame.js          Phase machine: off → countdown → playing → results for two players sharing one target;
-                         offerAction (with `player`) → hit | wrong | ignored; the higher score wins.
+    RaceGame.js          Phase machine: off → countdown → playing → (suddenDeath) → results for two players sharing one
+                         target; offerAction (with `player`) → hit | wrong | ignored; the higher score wins.
+    raceScoring.js       Pure: race points (final-seconds double points, a streak bonus every STREAK_AT-th hit), next streaks.
     raceTypes.js         RacePhase, RaceHooks typedefs (types only).
     RushGame.js          Phase machine: off → (practice) → countdown → playing → results; offerAction → hit | wrong | ignored.
     RushPractice.js      The untimed practice targets before a browser's first round.
     rushTypes.js         RushPhase, RushStats, RushHooks typedefs (types only).
     rushScoring.js       Streak multiplier, per-target time limit, points.
     rushTargets.js       Next target (item gesture, or a rare 🫶 / 👋 bonus) with an injected rng; matchesTarget.
+    TargetQueue.js       One-target lookahead over pickTarget: the current target plus the `upcoming` one (the Next pill).
+    finalSeconds.js      Pure: which final second (FINAL_S…1) a clock step crossed, for the urgency ticks.
+    dailyChallenge.js    Pure: the UTC day ('YYYY-MM-DD'), its Daily Rush seed, and which day (today / yesterday) a seed is.
     maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in; out as `/c?c=…` (tamper-safe), who won.
     challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree.
   share/               downloadBlob.js saves the finished PNG through a temporary download link; nativeShare.js opens
                        the system share sheet with an injected navigator (AbortError = cancelled, not an error).
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
-  net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure
+  net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10 / daily top 10; never rejects (null on failure
                        or after LEADERBOARD.TIMEOUT_MS).
-  supabase/            migrations/: the leaderboard migration only (scores table, submit_score, top_scores; the events
-                       table was made by hand). leaderboardSql.test.js keeps the SQL in step with config and maxScore.
+  supabase/            migrations/: the leaderboard migration (scores table, submit_score, top_scores; the events
+                       table was made by hand) and the daily migration (scores.day, submit_score's p_day + day rank,
+                       top_daily_scores). leaderboardSql.test.js keeps the SQL in step with config and maxScore.
   effects/             Scene effects with their own lifecycle: Snowfall, ParticleBursts, HeartShower, HandCursors,
                        AmbientSky (aurora clock, ChimneySmoke, ShootingStar, twinkle clock; pure: smokePuff, shootingStarPath).
+                       HandCursors draws each cursor's hold-charge ring; AmbientSky.setFlow / Snowfall.setFlow follow the
+                       Rush multiplier (ambientMode.flowLevel), and AmbientSky.breakFlow cuts the aurora.
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
                        cabin, fairy lights, twinkling stars, moon), aurora, twinklePoints, textures, shapes;
                        pure: hillProfile, fairyLights.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
                        Countdown, CardPreview, CardHud, GameHud, GameResults (+ LeaderboardPanel), RaceHud, RaceResults
-                       (hudHelpers.js: pop/shake helpers they share), PhoneGate (laptop-only screen with a share button;
+                       (hudHelpers.js: pop/shake helpers they share; raceHalf.js: one player's half of the RaceHud), PhoneGate (laptop-only screen with a share button;
                        `body.phone-gated` while shown), CoachHint. index.js re-exports them for main.js (it creates nothing).
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
@@ -188,15 +200,24 @@ beat (`SCARE.STILL_S`) passes, counted from the landing on the first scare and f
 (`CARD.SCARE`). `CardExport` re-letters the photo with the settled crack (`photoCrack`), so every name edit keeps it.
 Hide me keeps the crack; a new card, a retake's scare and leaving Card Mode clear it (`createCardHooks`).
 Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
+The beats come from `scareBeats`: `hooks.onSnap({ index })` fires 3 times (just before the lunge, mid-lunge, at the peak);
+createCardFlow reads each snap after render like the photo, and when all 3 are there CardExport offers the 4-frame
+strip (`composeStrip`, `magic-hands-strip.png`) beside the card.
 
 Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
 and are dropped during the countdown and results (melt is always dropped).
       → hooks (createGameHooks): onHit → items.spawn(…, { lifetimeS }) + burst + "+N" | onWrong → shake + boop
+        onHit plays `streakHit` (a pentatonic step per streak) and, on `isTierUp`, `tierUp`; a lost streak of
+        FLOW.BREAK_MIN_STREAK+ shakes the scene and cuts the aurora; onFinalSecond (last GAME.FINAL_S) ticks the clock.
+        onTarget carries `upcoming` (TargetQueue's lookahead), shown as the HUD's Next pill.
+      → while playing, ambientFlow lifts the aurora and snow speed with the multiplier (FLOW in config)
       → 60 s up → results → bestScore.recordScore → GameResults
 Each round has a seed (RushGame.start(seed)); the same seed asks for the same targets while hits come at
 the same moments. A page opened from a challenge link (`?c=…`) replays that seed for every round
 (createChallengeFlow.challengeSeed), and the results offer a link to the round just played.
 G → gameStart, Esc → leave (exits the game if one is active, else the card). The two modes never overlap.
+D / the Daily button → gameDaily: the round's seed is `dailySeed(dailyDay(now))` (UTC), so everyone gets the same targets
+that day; leaderboardFlow sends the day (`dailyDayOfSeed`, today or yesterday) and shows a Daily tab beside All time.
 A browser's first round starts with practice (RushGame 'practice' phase, practiceFlag): 3 untimed targets, then
 the countdown; Skip → gameSkipPractice. Practice draws nothing from the round's rng, so challenges stay fair.
 
@@ -205,7 +226,10 @@ V / the Play together button → raceStart; Esc / Exit → raceExit. createHandI
 (`interpreters`) on that player's hands (gestures/splitByPlayer) and stamps each Action with `player`; the keyboard does
 the same with Shift for player 1. createActionHandler sends spawn / hearts / blizzard to race.offerAction while it plays.
       → hooks (createRaceHooks): onHit → items.spawn at the hand (targetFeedback) + "+N" on that half | onWrong → shake + boop
-      → time up → results (RaceResults: winner or tie). There is no leaderboard, rating or challenge link for a race, and
+        onHit also carries `streakBonus` (+RACE.STREAK_BONUS every RACE.STREAK_AT-th hit in a row, a flame on that half);
+        the last RACE.DOUBLE_S score double (onDoublePoints once, a 2× badge); the last RACE.FINAL_S tick.
+      → time up → a tie goes to `suddenDeath` (next hit wins; RACE.SUDDEN_DEATH_MAX_S caps it as a tie)
+      → results (RaceResults: winner or tie). There is no leaderboard, rating or challenge link for a race, and
         the yard, card and game never run beside it (decorFlow.isFreePlay and ambientMode both stop for it).
 Four cursors, two colours: CURSOR_COLORS is [yellow, cyan, yellow, cyan]. Solo play uses slots 0 and 1 for hands 1 and 2;
 in a race createHandInput puts player 0's cursors in slots 0 and 2 and player 1's in 1 and 3 (holes are `undefined`, which
@@ -386,7 +410,7 @@ photo has to be read in the same task.
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `crackPattern`, `RaceGame`, `splitByPlayer`, `hudHelpers`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
+    `cardText`, `crackPattern`, `scareBeats`, `composeStrip`, `RaceGame`, `raceScoring`, `TargetQueue`, `finalSeconds`, `dailyChallenge`, `splitByPlayer`, `hudHelpers`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,

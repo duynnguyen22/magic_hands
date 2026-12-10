@@ -19,7 +19,7 @@ describe('keyToAction', () => {
 
   it.each([
     ['c', 'cardStart'], ['C', 'cardStart'], ['Escape', 'leave'], ['h', 'toggleHideMe'],
-    ['g', 'gameStart'], ['G', 'gameStart'],
+    ['g', 'gameStart'], ['G', 'gameStart'], ['d', 'gameDaily'], ['D', 'gameDaily'],
   ])('key %s → %s', (key, type) => {
     expect(keyToAction(key)).toEqual({ type });
   });

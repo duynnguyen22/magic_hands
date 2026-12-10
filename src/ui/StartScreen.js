@@ -1,9 +1,10 @@
-/** The start overlay: start, make-a-card, Gesture Rush, Gesture Race and keyboard buttons, and a status line. */
+/** The start overlay: start, make-a-card, Gesture Rush, Daily challenge, Gesture Race and keyboard buttons, and a status line. */
 export class StartScreen {
   #root;
   #startButton;
   #cardButton;
   #gameButton;
+  #dailyButton;
   #raceButton;
   #keyboardButton;
   #status;
@@ -11,14 +12,16 @@ export class StartScreen {
 
   /**
    * @param {{ root: HTMLElement, startButton: HTMLButtonElement, cardButton: HTMLButtonElement,
-   *   gameButton: HTMLButtonElement, raceButton: HTMLButtonElement, keyboardButton: HTMLButtonElement, status: HTMLElement,
-   *   challenge: HTMLElement }} els  `challenge`: the friend's-score banner, hidden until shown
+   *   gameButton: HTMLButtonElement, dailyButton?: HTMLButtonElement, raceButton: HTMLButtonElement,
+   *   keyboardButton: HTMLButtonElement, status: HTMLElement, challenge: HTMLElement }} els
+   *   `challenge`: the friend's-score banner, hidden until shown
    */
-  constructor({ root, startButton, cardButton, gameButton, raceButton, keyboardButton, status, challenge }) {
+  constructor({ root, startButton, cardButton, gameButton, dailyButton, raceButton, keyboardButton, status, challenge }) {
     this.#root = root;
     this.#startButton = startButton;
     this.#cardButton = cardButton;
     this.#gameButton = gameButton;
+    this.#dailyButton = dailyButton;
     this.#raceButton = raceButton;
     this.#keyboardButton = keyboardButton;
     this.#status = status;
@@ -47,6 +50,11 @@ export class StartScreen {
     this.#gameButton.addEventListener('click', handler);
   }
 
+  /** @param {() => void} handler start the camera, then go straight to today's daily challenge */
+  onStartDaily(handler) {
+    this.#dailyButton?.addEventListener('click', handler);
+  }
+
   /** @param {() => void} handler start the camera, then go straight to a two-player Gesture Race */
   onStartRace(handler) {
     this.#raceButton.addEventListener('click', handler);
@@ -65,6 +73,7 @@ export class StartScreen {
     this.#startButton.disabled = busy;
     this.#cardButton.disabled = busy;
     this.#gameButton.disabled = busy;
+    if (this.#dailyButton) this.#dailyButton.disabled = busy;
     this.#raceButton.disabled = busy;
   }
 

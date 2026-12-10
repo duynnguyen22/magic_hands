@@ -69,3 +69,47 @@ describe('createGameHooks: practice', () => {
     expect(deps.track).toHaveBeenCalledWith(EVENTS.PRACTICE_DONE, { skipped: true });
   });
 });
+
+describe('createGameHooks: game feel', () => {
+  const ITEM = { kind: 'item', item: 'tree', isBonus: false };
+  const CATALOG = { tree: { emoji: '🎄', color: 0 }, star: { emoji: '⭐', color: 0 } };
+  function setup(extra = {}) {
+    const hud = { popPoints: vi.fn(), showTarget: vi.fn(), showNext: vi.fn(), tierUp: vi.fn(), tickClock: vi.fn(), shake: vi.fn() };
+    const deps = { hud, toast: { show: vi.fn() }, countdown: {}, sfx: { play: vi.fn() }, results: {}, catalog: CATALOG, ...extra };
+    return { deps, hooks: createGameHooks(deps) };
+  }
+
+  it('previews the next target beside the current one', () => {
+    const { deps, hooks } = setup();
+    hooks.onTarget({ target: ITEM, upcoming: { kind: 'item', item: 'star', isBonus: false } });
+    expect(deps.hud.showNext).toHaveBeenCalledWith(expect.objectContaining({ emoji: '⭐', isBonus: false }));
+    hooks.onTarget({ target: ITEM, upcoming: null });
+    expect(deps.hud.showNext).toHaveBeenLastCalledWith(null);
+  });
+
+  it('pitches an item hit by the streak and celebrates a new multiplier', () => {
+    const { deps, hooks } = setup();
+    hooks.onHit({ target: ITEM, points: 300, streak: 3, multiplier: 2, isTierUp: true });
+    expect(deps.sfx.play).toHaveBeenCalledWith('streakHit', { streak: 3 });
+    expect(deps.sfx.play).toHaveBeenCalledWith('tierUp', { multiplier: 2 });
+    expect(deps.hud.tierUp).toHaveBeenCalledWith(MESSAGES.gameTierUp(2));
+  });
+
+  it('ticks the final seconds on the clock and in sound', () => {
+    const { deps, hooks } = setup();
+    hooks.onFinalSecond(3);
+    expect(deps.hud.tickClock).toHaveBeenCalledWith(3);
+    expect(deps.sfx.play).toHaveBeenCalledWith('tick', { second: 3 });
+  });
+
+  it('a long streak breaking cuts the flow and shakes the view; a short one does not', () => {
+    const onStreakBreak = vi.fn();
+    const shakeTarget = { classList: { add: vi.fn(), remove: vi.fn() }, offsetWidth: 0 };
+    const { hooks } = setup({ onStreakBreak, shakeTarget });
+    hooks.onWrong({ lostStreak: 2 });
+    expect(onStreakBreak).not.toHaveBeenCalled();
+    hooks.onTimeout({ target: ITEM, lostStreak: 5 });
+    expect(onStreakBreak).toHaveBeenCalledWith(5);
+    expect(shakeTarget.classList.add).toHaveBeenCalledWith('streak-shake');
+  });
+});

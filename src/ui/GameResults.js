@@ -2,7 +2,7 @@ import { LeaderboardPanel } from './LeaderboardPanel.js';
 
 /** Parts of the panel, found by their `data-stat` attribute inside the root. */
 const PARTS = Object.freeze([
-  'score', 'best', 'hits', 'bestStreak', 'newBest', 'playAgain', 'back', 'challenge', 'link', 'copyLink',
+  'score', 'best', 'hits', 'bestStreak', 'newBest', 'playAgain', 'playDaily', 'back', 'challenge', 'link', 'copyLink',
   'ratingRow', 'ratingQuestion', 'ratingButtons', 'ratingThanks',
 ]);
 
@@ -118,6 +118,11 @@ export class GameResults {
   /** @param {() => void} fn */
   onPlayAgain(fn) {
     this.#els.playAgain.addEventListener('click', fn);
+  }
+
+  /** @param {() => void} fn */
+  onPlayDaily(fn) {
+    this.#els.playDaily?.addEventListener('click', fn);
   }
 
   /** @param {() => void} fn */

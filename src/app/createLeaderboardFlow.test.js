@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLeaderboardFlow } from './createLeaderboardFlow.js';
+import { dailySeed } from '../game/dailyChallenge.js';
 
 const TOP = [{ name: 'Lan', score: 900 }];
+const NOW = new Date('2026-12-10T12:00:00Z');
 /** A promise the test settles by hand, to order the awaits of two rounds. */
 function deferred() {
   let resolve;
@@ -9,7 +11,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup({ isEnabled = true, submit, top, isKeyboard = false, relink } = {}) {
+function setup({ isEnabled = true, submit, top, topDaily, isKeyboard = false, relink } = {}) {
   const handlers = {};
   const results = {
     onRerollName: (fn) => { handlers.reroll = fn; }, setName: vi.fn(), setLink: vi.fn(), hideLeaderboard: vi.fn(),
@@ -19,9 +21,11 @@ function setup({ isEnabled = true, submit, top, isKeyboard = false, relink } = {
     isEnabled,
     submit: vi.fn(submit ?? (async () => ({ rank: 2, total: 40 }))),
     top: vi.fn(top ?? (async () => TOP)),
+    topDaily: vi.fn(topDaily ?? (async () => null)), // a database without the daily board
   };
   const flow = createLeaderboardFlow({
     leaderboard, results, getName: () => 'Lan', rerollName: () => 'Bao', isKeyboardOnly: () => isKeyboard, relink,
+    today: () => NOW,
   });
   return { flow, results, leaderboard, handlers };
 }
@@ -58,9 +62,9 @@ describe('createLeaderboardFlow', () => {
     const { flow, results, leaderboard } = setup();
     await flow.onRoundEnd({ score: 500, hits: 5 });
     expect(results.showLeaderboardLoading).toHaveBeenCalledWith();
-    expect(leaderboard.submit).toHaveBeenCalledWith({ name: 'Lan', score: 500, hits: 5 });
+    expect(leaderboard.submit).toHaveBeenCalledWith({ name: 'Lan', score: 500, hits: 5, day: null });
     expect(results.showLeaderboard).toHaveBeenCalledWith({
-      top: TOP, name: 'Lan', rank: 2, total: 40, isKeyboard: false,
+      top: TOP, name: 'Lan', rank: 2, total: 40, isKeyboard: false, daily: null, initialTab: 'all',
     });
   });
 
@@ -69,8 +73,30 @@ describe('createLeaderboardFlow', () => {
     await flow.onRoundEnd({ score: 500, hits: 5 });
     expect(leaderboard.submit).not.toHaveBeenCalled();
     expect(results.showLeaderboard).toHaveBeenCalledWith({
-      top: TOP, name: 'Lan', rank: null, total: null, isKeyboard: true,
+      top: TOP, name: 'Lan', rank: null, total: null, isKeyboard: true, daily: null, initialTab: 'all',
     });
+  });
+
+  it("submits a Daily challenge round with its day and opens on today's board", async () => {
+    const DAILY_TOP = [{ name: 'Lan', score: 500 }];
+    const { flow, results, leaderboard } = setup({
+      submit: async () => ({ rank: 2, total: 40, dayRank: 1, dayTotal: 3 }), topDaily: async () => DAILY_TOP,
+    });
+    await flow.onRoundEnd({ score: 500, hits: 5, seed: dailySeed('2026-12-10') });
+    expect(leaderboard.submit).toHaveBeenCalledWith({ name: 'Lan', score: 500, hits: 5, day: '2026-12-10' });
+    expect(leaderboard.topDaily).toHaveBeenCalledWith('2026-12-10');
+    expect(results.showLeaderboard).toHaveBeenCalledWith(expect.objectContaining({
+      daily: { top: DAILY_TOP, rank: 1, total: 3 }, initialTab: 'daily',
+    }));
+  });
+
+  it("an ordinary round still shows today's board on its tab, without a daily rank", async () => {
+    const { flow, results, leaderboard } = setup({ topDaily: async () => [] });
+    await flow.onRoundEnd({ score: 500, hits: 5, seed: 12345 });
+    expect(leaderboard.topDaily).toHaveBeenCalledWith('2026-12-10');
+    expect(results.showLeaderboard).toHaveBeenCalledWith(expect.objectContaining({
+      daily: { top: [], rank: null, total: null }, initialTab: 'all',
+    }));
   });
 
   it('does not submit an implausible score', async () => {

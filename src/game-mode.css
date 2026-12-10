@@ -16,6 +16,23 @@
 #start-game-btn:active, #game-again:active { transform: translateY(4px); box-shadow: 0 2px 0 #a06c00; }
 #start-game-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
 
+#start-daily-btn, #game-daily {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #4dabf7, #1c7ed6);
+  box-shadow: 0 5px 0 #0b4f8a, 0 10px 24px rgba(77, 171, 247, 0.35);
+  transition: transform 0.1s;
+}
+#start-daily-btn:hover, #game-daily:hover { animation: wiggle 0.4s ease-in-out; }
+#start-daily-btn:active, #game-daily:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b4f8a; }
+#start-daily-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
 /* One mode at a time: each mode hides the other's HUD button, and the game hides the legend
    (the target card already shows the gesture). */
 body.game-mode #legend,
@@ -49,9 +66,10 @@ body.card-mode #game-btn { display: none; }
 }
 #game-streak { opacity: 0.5; transition: opacity 0.2s; }
 
-/* Practice before the first round: no score, clock or timer bar; a Skip button under the target */
+/* Practice before the first round: no score, clock, timer bar or next-up pill; a Skip button under the target */
 #game-hud.practice .game-stats,
-#game-hud.practice .game-bar { display: none; }
+#game-hud.practice .game-bar,
+#game-hud.practice #game-next { display: none; }
 #game-skip {
   pointer-events: auto; /* the board ignores the mouse; this button must not */
   padding: 8px 18px;
@@ -65,6 +83,48 @@ body.card-mode #game-btn { display: none; }
 }
 #game-skip:hover { border-color: #ffd23f; color: #ffd23f; }
 #game-streak.hot { opacity: 1; color: #ffb347; }
+#game-streak.tier { animation: streak-tier 0.65s ease-out; }
+@keyframes streak-tier {
+  0%   { transform: scale(1); color: #fff; text-shadow: 0 0 0 rgba(255, 210, 63, 0); }
+  35%  { transform: scale(1.32); color: #ffd23f; text-shadow: 0 0 22px rgba(255, 210, 63, 0.95); }
+  100% { transform: scale(1); color: #ffb347; text-shadow: 0 0 0 rgba(255, 210, 63, 0); }
+}
+
+#game-time { display: inline-block; transition: color 0.2s, transform 0.2s, text-shadow 0.2s; }
+#game-time.urgent {
+  color: #ff5c6c;
+  transform: scale(1.12);
+  text-shadow: 0 0 16px rgba(255, 77, 90, 0.85);
+}
+#game-time.tick { animation: clock-tick 0.3s ease-out; }
+@keyframes clock-tick {
+  0%   { transform: scale(1.32); }
+  100% { transform: scale(1.12); }
+}
+
+/* "Next up" muted preview pill under the target card */
+#game-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(10, 15, 40, 0.62);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: clamp(14px, 1.8vw, 18px);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+#game-next .next-label { opacity: 0.72; text-transform: uppercase; font-size: 0.78em; letter-spacing: 0.04em; }
+#game-next.bonus {
+  background: rgba(100, 68, 0, 0.78);
+  border-color: rgba(255, 210, 63, 0.85);
+  color: #ffd23f;
+  box-shadow: 0 0 16px rgba(255, 210, 63, 0.4);
+}
+#game-next.bonus .next-label { opacity: 0.95; }
 
 #game-target {
   position: relative;
@@ -126,6 +186,17 @@ body.card-mode #game-btn { display: none; }
   from { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
   to   { opacity: 0; transform: translate(-50%, -90px) scale(1); }
 }
+.game-pop.tier-pop {
+  font-size: clamp(36px, 5.2vw, 60px);
+  color: #ffe066;
+  text-shadow: 0 4px 0 #a06c00, 0 0 26px rgba(255, 210, 63, 0.95), 0 8px 20px rgba(0, 0, 0, 0.6);
+  animation: tier-rise 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes tier-rise {
+  0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.75); }
+  20%  { opacity: 1; transform: translate(-50%, -18px) scale(1.25); }
+  100% { opacity: 0; transform: translate(-50%, -115px) scale(1.05); }
+}
 
 /* Results: same dimmed look as the card preview */
 #game-results {
@@ -153,4 +224,20 @@ body.card-mode #game-btn { display: none; }
 /* Phones: the stats row would collide with the camera panel and the HUD buttons */
 @media (max-width: 640px) {
   #game-hud { top: auto; bottom: 16px; flex-direction: column-reverse; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game-time.tick,
+  #game-streak.tier { animation: none; }
+  .game-pop.tier-pop { animation: tier-fade 0.9s ease-out forwards; }
+  @keyframes tier-fade {
+    from { opacity: 1; transform: translate(-50%, -24px); }
+    to   { opacity: 0; transform: translate(-50%, -24px); }
+  }
+}
+
+/* A long Rush streak breaking: a short jolt of the whole 3D view (keyframes in card-mode.css). */
+#scene.streak-shake { animation: scare-shake 0.35s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  #scene.streak-shake { animation: none; }
 }

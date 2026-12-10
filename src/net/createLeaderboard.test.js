@@ -31,12 +31,26 @@ describe('createLeaderboard', () => {
 
   it('submit posts the score to submit_score and maps the rank', async () => {
     const { board, fetch } = setup({ fetch: okJson([{ player_rank: 3, player_count: '57' }]) });
-    await expect(board.submit(SCORE)).resolves.toEqual({ rank: 3, total: 57 });
+    await expect(board.submit(SCORE)).resolves.toEqual({ rank: 3, total: 57, dayRank: null, dayTotal: null });
     const { url, init, body } = sent(fetch);
     expect(url).toBe(`${PROJECT_URL}/rest/v1/rpc/submit_score`);
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual(HEADERS);
     expect(body).toEqual({ p_name: 'Jolly Elf 7', p_score: 840, p_hits: 31, p_env: 'test' });
+  });
+
+  it('a daily round sends its day and maps the daily rank', async () => {
+    const { board, fetch } = setup({ fetch: okJson([{ player_rank: 3, player_count: 57, day_rank: '1', day_count: 4 }]) });
+    await expect(board.submit({ ...SCORE, day: '2026-12-10' })).resolves.toEqual({ rank: 3, total: 57, dayRank: 1, dayTotal: 4 });
+    expect(sent(fetch).body).toEqual({ p_name: 'Jolly Elf 7', p_score: 840, p_hits: 31, p_env: 'test', p_day: '2026-12-10' });
+  });
+
+  it('topDaily posts the day to top_daily_scores', async () => {
+    const { board, fetch } = setup({ fetch: okJson([{ name: 'A B 1', score: 900 }]) });
+    await expect(board.topDaily('2026-12-10')).resolves.toEqual([{ name: 'A B 1', score: 900 }]);
+    const { url, body } = sent(fetch);
+    expect(url).toBe(`${PROJECT_URL}/rest/v1/rpc/top_daily_scores`);
+    expect(body).toEqual({ p_env: 'test', p_day: '2026-12-10', p_limit: 10 });
   });
 
   it('top posts to top_scores and maps the rows', async () => {
