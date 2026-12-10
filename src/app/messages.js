@@ -27,6 +27,8 @@ export const MESSAGES = Object.freeze({
   cardWrong: ['Not that one! 🙈', 'No spot for that 😅', 'Try another gesture 👀'],
   cardDone: 'Card complete! 🎉',
   smile: 'Smile! 😁',
+  /** The Surprise! card's snowman refuses to go before the other pieces. */
+  cardLast: (emoji) => `The ${emoji} is saving itself for last… 😏`,
   hideMeOn: '🙈 Hidden',
   hideMeOff: "📷 You're back",
   noCameraCard: 'No camera, so your card uses the snowy night 🌙',

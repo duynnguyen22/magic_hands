@@ -1,6 +1,11 @@
 import { MESSAGES } from './messages.js';
 import { pick } from '../utils/math.js';
 import { showCameraView } from './cameraView.js';
+import { startLunge } from '../items/motions.js';
+import { replay } from '../ui/hudHelpers.js';
+import { CARD } from '../config.js';
+
+const { SCARE } = CARD;
 
 /** Confetti: this many sparkle bursts spread along the top of the card when it is complete. */
 const CONFETTI_BURSTS = 5;
@@ -27,12 +32,15 @@ const CONFETTI_X = Object.freeze([0.1, 0.9]);
  * @param {import('../ui/CardHud.js').CardHud} deps.hud
  * @param {import('three').Object3D} deps.backdrop  the snowy night scenery
  * @param {HTMLVideoElement} deps.bgVideo  full-screen mirrored camera
+ * @param {HTMLElement} deps.shakeTarget  the canvas that shakes at the scare
  * @param {() => void} deps.requestCapture  take the photo after the next render
  * @param {() => import('../card/CardMode.js').CardMode} deps.getCard  lazy: CardMode is built with these hooks
  * @returns {import('../card/CardMode.js').CardHooks}
  */
 export function createCardHooks(deps) {
   const { stage, overlay, countdown, sfx, toast } = deps;
+  const placed = new Map(); // spot id → placed object, for the scare
+  const scare = scareHooks(deps, placed);
   // Last phase/session announced, so a repeat announcement (Hide me) doesn't replay one-off effects.
   let lastPhase = 'off';
   let lastSession = null;
@@ -43,6 +51,7 @@ export function createCardHooks(deps) {
     lastPhase = phase;
     lastSession = card.session;
     showView(deps, phase, card.hideMe);
+    if (['preview', 'building', 'off'].includes(phase)) scare.setAngry(false);
     if (phase === 'off') {
       overlay.hide();
       return;
@@ -54,10 +63,12 @@ export function createCardHooks(deps) {
     if (phase === 'building') deps.items.meltAll();
     if (phase === 'celebrating') celebrate(deps, card.template);
     if (phase === 'countdown') toast.show(MESSAGES.smile);
+    if (phase === 'scaring') scare.setAngry(true);
   }
 
   return {
-    ...itemHooks(deps),
+    ...itemHooks(deps, placed),
+    onLunge: scare.onLunge,
     onPhase,
     onCountdown(n) {
       countdown.show(n);
@@ -68,21 +79,22 @@ export function createCardHooks(deps) {
 }
 
 /** Items flying onto the card, tumbling off it, or melting when it is emptied. */
-function itemHooks({ stage, items, catalog, bursts, toast, sfx }) {
+function itemHooks({ stage, items, catalog, bursts, toast, sfx }, placed) {
   return {
     /** `from` is the world point the item came from (see createActionHandler's spawn). */
     onPlace({ spot, item, from }) {
-      items.place(item, from, () => stage.cardToWorld(spot), spot.size);
+      placed.set(spot.id, items.place(item, from, () => stage.cardToWorld(spot), spot.size));
       bursts.spawn(from, catalog[item].color);
       toast.show(pick(catalog[item].notes));
       sfx.play('spawn');
     },
-    onReject({ item, from }) {
+    onReject({ item, from, reason }) {
       items.reject(item, from);
-      toast.show(pick(MESSAGES.cardWrong));
+      toast.show(reason === 'last' ? MESSAGES.cardLast(catalog[item].emoji) : pick(MESSAGES.cardWrong));
       sfx.play('boop');
     },
     onReset() {
+      placed.clear();
       items.meltAll();
     },
   };
@@ -108,4 +120,27 @@ function celebrate({ stage, bursts, sfx, toast }, template) {
   }
   sfx.play('cheer');
   toast.show(MESSAGES.cardDone);
+}
+
+/** The Surprise! finale: the last piece turns angry, lunges at the camera with a roar and a shake. */
+function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
+  const lastObject = () => {
+    const spot = getCard().template.spots.find((s) => s.last);
+    return spot && placed.get(spot.id);
+  };
+  return {
+    setAngry: (isAngry) => lastObject()?.userData.setAngry?.(isAngry),
+    onLunge({ spot }) {
+      const obj = placed.get(spot.id);
+      if (!obj) return;
+      startLunge(obj.userData.state, {
+        from: obj.position,
+        to: stage.cardToWorld(SCARE.PEAK_POINT),
+        peakScale: SCARE.PEAK_SCALE,
+        timing: SCARE,
+      });
+      sfx.play('roar');
+      replay(shakeTarget, 'scare-shake', ['scare-shake']);
+    },
+  };
 }
