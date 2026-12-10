@@ -19,10 +19,11 @@ const NO_TRACK = () => {};
  *   deps.createTracker  loads the hand model, reporting the download's progress
  * @param {(action: import('../types.js').Action) => void} deps.dispatch
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events
+ * @param {() => void} [deps.onFreePlay]  free play just began (plain Start or keyboard-only; not a mode shortcut)
  * @returns {{ getTracker: () => import('../gestures/HandTracker.js').HandTracker | null,
  *   isKeyboardOnly: () => boolean }}  `isKeyboardOnly`: true after keyboard play was chosen, until a camera starts
  */
-export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch, track = NO_TRACK }) {
+export function createStartup({ startScreen, toast, sfx, dom, startCamera, createTracker, dispatch, track = NO_TRACK, onFreePlay = () => {} }) {
   /** @type {import('../gestures/HandTracker.js').HandTracker | null} */
   let tracker = null;
   let isKeyboardOnly = false;
@@ -60,7 +61,9 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
     if (await startMagic()) dispatch({ type });
   };
 
-  startScreen.onStart(startMagic);
+  startScreen.onStart(async () => {
+    if (await startMagic()) onFreePlay();
+  });
   startScreen.onStartCard(startThen('cardStart'));
   startScreen.onStartGame(startThen('gameStart'));
   startScreen.onStartDaily(startThen('gameDaily'));
@@ -71,6 +74,7 @@ export function createStartup({ startScreen, toast, sfx, dom, startCamera, creat
     sfx.unlock();
     startScreen.hide();
     toast.show(MESSAGES.keyboardWelcome);
+    onFreePlay();
   });
 
   track(EVENTS.PAGE_OPENED);

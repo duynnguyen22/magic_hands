@@ -16,9 +16,10 @@ const NO_TRACK = () => {};
  * @param {() => unknown} deps.getTracker  null until the hand model is loaded
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]
  * @param {typeof LIGHT} [deps.light]
+ * @param {() => boolean} [deps.isPaused]  true while the newbie tour is open: the coach's clock waits
  * @returns {{ update: (now: number, frame: { hands: number, fired: boolean } | null) => void }}
  */
-export function createCoachFlow({ coach, hint, lightMeter, getTracker, track = NO_TRACK, light = LIGHT }) {
+export function createCoachFlow({ coach, hint, lightMeter, getTracker, track = NO_TRACK, light = LIGHT, isPaused = () => false }) {
   let hands = 0;
   let wasDark = false;
   let shown = null;
@@ -42,7 +43,7 @@ export function createCoachFlow({ coach, hint, lightMeter, getTracker, track = N
   return {
     /** @param {number} now ms  @param {{ hands: number, fired: boolean } | null} frame  null: no new camera frame */
     update(now, frame) {
-      if (!getTracker()) return;
+      if (!getTracker() || isPaused()) return;
       if (frame) hands = frame.hands;
       const luma = lightMeter.read(now);
       if (luma !== null) wasDark = isDark(luma, wasDark, light);

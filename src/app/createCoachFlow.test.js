@@ -6,17 +6,27 @@ import { createCoachFlow } from './createCoachFlow.js';
 const LIGHT = { DARK_BELOW: 50, LIGHT_ABOVE: 65 };
 
 /** A coach that returns the scripted hints in order, and fakes around it. */
-function setup({ hints = [], luma = 100, tracker = {} } = {}) {
+function setup({ hints = [], luma = 100, tracker = {}, isPaused } = {}) {
   const queue = [...hints];
   const coach = { update: vi.fn(() => (queue.length ? queue.shift() : null)) };
   const deps = {
     coach, hint: { show: vi.fn(), hide: vi.fn() }, lightMeter: { read: vi.fn(() => luma) },
-    getTracker: () => tracker, track: vi.fn(), light: LIGHT,
+    getTracker: () => tracker, track: vi.fn(), light: LIGHT, isPaused,
   };
   return { deps, flow: createCoachFlow(deps) };
 }
 
 describe('createCoachFlow', () => {
+  it('feeds the coach nothing while paused (the newbie tour is open), then carries on', () => {
+    let paused = true;
+    const { deps, flow } = setup({ hints: ['showHand'], isPaused: () => paused });
+    flow.update(1000, { hands: 1, fired: false });
+    expect(deps.coach.update).not.toHaveBeenCalled();
+    expect(deps.hint.show).not.toHaveBeenCalled();
+    paused = false;
+    flow.update(2000, { hands: 1, fired: false });
+    expect(deps.coach.update).toHaveBeenCalledWith({ hands: 1, fired: false, isDark: false }, 2000);
+  });
   it('stays off until the hand model is loaded', () => {
     const { deps, flow } = setup({ tracker: null });
     flow.update(1000, { hands: 1, fired: false });
