@@ -111,6 +111,20 @@ export const CARD = Object.freeze({
     // Card-space point the snowman's base lunges to: below the card's bottom edge and to the right,
     // so its big face sits on the right side and its body stays clear of CARD.FACE_ZONE
     PEAK_POINT: Object.freeze({ x: 0.88, y: 1.12 }),
+    // The border cracks from the impact point (card space; lengths are card-space units, seconds are s)
+    CRACK: Object.freeze({
+      SEED: 1225,                              // fixed seed: the same crack in the live view and in every photo
+      ORIGIN: Object.freeze({ x: 0.97, y: 0.55 }), // impact point, on the right border
+      BRANCHES: 7,                             // main cracks fanning out from the impact
+      SEGMENTS: 4,                             // straight steps per main crack
+      MAX_LEN: 0.26,                           // full length of a main crack
+      JITTER: 0.35,                            // most a crack turns per step (radians)
+      FORK_CHANCE: 0.4,                        // chance a main crack sprouts one shorter fork
+      CHIPS: 4,                                // border flakes that fall off at the impact
+      CHIP_SIZE: 0.03,                         // side of a flake
+      GROW_S: 0.15,                            // how long the crack takes to spread
+      CHIP_FALL_S: 0.6,                        // how long the flakes fall
+    }),
   }),
 });
 
