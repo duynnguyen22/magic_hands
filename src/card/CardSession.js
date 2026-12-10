@@ -9,15 +9,38 @@ export class CardSession {
   }
 
   /**
-   * Fills the first empty spot that wants this item.
+   * Fills the first empty spot that wants this item. A `last` spot stays locked
+   * until every other spot is filled.
    * @param {string} item catalog key
    * @returns {import('./templates.js').Spot | null} the spot, or null if none is free
    */
   place(item) {
-    const spot = this.#template.spots.find((s) => s.item === item && !this.#filled.has(s.id));
+    const spot = this.#template.spots.find((s) => s.item === item && this.#isOpen(s));
     if (!spot) return null;
     this.#filled.add(spot.id);
     return spot;
+  }
+
+  /**
+   * True when an empty `last` spot wants this item and another spot is still empty,
+   * so the player should hear "not yet" rather than "no spot".
+   * @param {string} item catalog key
+   * @returns {boolean}
+   */
+  isWaiting(item) {
+    return this.#template.spots.some(
+      (s) => s.item === item && s.last === true && !this.#filled.has(s.id) && !this.#othersFilled(s),
+    );
+  }
+
+  /** An empty spot a player may fill now: never a `last` spot while others are empty. */
+  #isOpen(spot) {
+    return !this.#filled.has(spot.id) && (spot.last !== true || this.#othersFilled(spot));
+  }
+
+  /** True when every spot except this one is filled. */
+  #othersFilled(spot) {
+    return this.#template.spots.every((s) => s === spot || this.#filled.has(s.id));
   }
 
   /** First empty spot in template order (the hint), or null when complete. */
