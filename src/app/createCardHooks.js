@@ -60,10 +60,12 @@ export function createCardHooks(deps) {
     overlay.setTitleVisible(phase !== 'building');
     if (!isNew) return;
     // A fresh (or restarted) card starts empty, free-play leftovers included.
-    if (phase === 'building') deps.items.meltAll();
+    if (phase === 'building') {
+      placed.clear();
+      deps.items.meltAll();
+    }
     if (phase === 'celebrating') celebrate(deps, card.template);
     if (phase === 'countdown') toast.show(MESSAGES.smile);
-    if (phase === 'scaring') scare.setAngry(true);
   }
 
   return {
@@ -133,6 +135,7 @@ function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
     onLunge({ spot }) {
       const obj = placed.get(spot.id);
       if (!obj) return;
+      obj.userData.setAngry?.(true); // the scowl shows once the snowman has landed and the still beat is over
       startLunge(obj.userData.state, {
         from: obj.position,
         to: stage.cardToWorld(SCARE.PEAK_POINT),

@@ -168,8 +168,9 @@ dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + 
       → hooks (createCardHooks): onPlace → items.place (fly to spot) | onReject → items.reject (tumble)
       → card full → celebrating → countdown → capturing → hooks.onCapture → cardFlow.requestCapture()
       → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
-A scare card (`finale: 'scare'`) swaps celebrating + countdown for `scaring`: its last-only snowman lands, a still beat
-passes, then `hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion) and capture at the player's reaction
+A scare card (`finale: 'scare'`) swaps celebrating + countdown for `scaring`: its last-only snowman flies in and lands, a still
+beat (`SCARE.STILL_S`) passes, counted from the landing on the first scare and from the retake on a retake, then
+`hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion) and capture at the player's reaction
 (`CARD.SCARE`). Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
 
 Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
@@ -263,7 +264,8 @@ photo has to be read in the same task.
 
 **L: Liskov substitution.** Anything registered in a table must honour the contract:
 - Builders return a **new** `THREE.Group`, origin at the item's **base**
-  (y = 0 is the ground contact point), optional `userData.tick(t, dt)`, no side effects.
+  (y = 0 is the ground contact point), optional `userData.tick(t, dt)`, optional `userData.setAngry(isAngry)` (the snowman; used by the
+  Surprise! scare), no side effects.
 - Motions implement `{ minLift(scale), step(obj, state, dt, t, world), init?(state) }`
   and only touch `obj.position` and `state`.
 - Every Action producer emits the shapes in `types.js`. Positions are always NormPoints.

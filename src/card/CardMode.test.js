@@ -22,6 +22,7 @@ const TIMING = {
   CELEBRATE_S: 1,
   STEP_S: 1,
   REPLACE_GRACE_S: 2,
+  FLY_S: 1,
   SCARE: { ...CARD.SCARE, STILL_S: 1, LUNGE_S: 1, REACT_S: 1 },
 };
 
@@ -182,13 +183,20 @@ describe('CardMode scare finale', () => {
     expect(calls.onReject[0]).toEqual({ item: 'snowman', from: 'S', reason: 'last' });
     expect(m.phase).toBe('building');
   });
-  it('a scare card lunges after the still beat and captures at the reaction, with no countdown', () => {
+  it('the first scare waits for the snowman to land: no onLunge before FLY_S + STILL_S', () => {
+    fillScare(m);
+    m.update(1.9);
+    expect(calls.onLunge).toEqual([]);
+    m.update(0.1);
+    expect(calls.onLunge).toHaveLength(1);
+  });
+  it('a scare card lunges after landing plus the still beat and captures at the reaction, with no countdown', () => {
     fillScare(m);
     expect(m.phase).toBe('scaring');
     expect(m.acceptsGestures).toBe(false);
-    m.update(0.5);
+    m.update(1);
     expect(calls.onLunge).toEqual([]);
-    m.update(0.5);
+    m.update(1);
     expect(calls.onLunge).toEqual([{ spot: expect.objectContaining({ id: 'c' }) }]);
     m.update(1); m.update(0.9);
     expect(calls.onCapture).toHaveLength(0);
@@ -198,12 +206,18 @@ describe('CardMode scare finale', () => {
     expect(calls.onLunge).toHaveLength(1);
     expect(calls.onCountdown).toEqual([]);
   });
-  it('retake on a scare card scares again instead of counting down', () => {
-    fillScare(m); m.update(3); m.captured();
+  it('retake on a scare card scares again after STILL_S only (the snowman is already in place)', () => {
+    fillScare(m); m.update(4); m.captured();
     m.retake();
     expect(m.phase).toBe('scaring');
-    m.update(1);
+    m.update(0.9);
+    expect(calls.onLunge).toHaveLength(1);
+    m.update(0.1);
     expect(calls.onLunge).toHaveLength(2);
+    m.update(1.9);
+    expect(calls.onCapture).toHaveLength(1);
+    m.update(0.1);
+    expect(calls.onCapture).toHaveLength(2);
     expect(calls.onCountdown).toEqual([]);
   });
   it.each(['exit', 'newCard'])('%s during the scare cancels the lunge and the capture', (action) => {

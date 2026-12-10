@@ -30,6 +30,7 @@ export class CardMode {
   #elapsedS = 0; // time spent in the current phase or countdown step
   #count = 0; // countdown number currently shown
   #hasLunged = false; // the scare's lunge fired this round
+  #lungeAtS = 0; // scare time at which the lunge fires (after the snowman lands, on a first scare)
   #hideMeFlag = false;
   #clockS = 0; // time since construction, advanced only by update(dt)
   /** @type {Map<string, number>} item kind → #clockS when it was last placed on this card */
@@ -87,7 +88,7 @@ export class CardMode {
     }
     this.#placedAtS.set(item, this.#clockS);
     this.#hooks.onPlace?.({ spot, item, from });
-    if (this.#session.isComplete) this.#enterFinale();
+    if (this.#session.isComplete) this.#enterFinale(true);
     return 'placed';
   }
 
@@ -117,7 +118,7 @@ export class CardMode {
   retake() {
     if (this.#phase !== 'preview') return;
     if (this.#template.finale === 'scare') {
-      this.#enterFinale();
+      this.#enterFinale(false);
       return;
     }
     this.#enter('countdown');
@@ -153,22 +154,26 @@ export class CardMode {
     return placedAtS !== undefined && this.#clockS - placedAtS < this.#timing.REPLACE_GRACE_S;
   }
 
-  /** A finished card celebrates, or, on a scare card, goes still before the lunge. */
-  #enterFinale() {
+  /**
+   * A finished card celebrates, or, on a scare card, goes still before the lunge.
+   * @param {boolean} isSnowmanFlying true when the last piece was just placed (it must land first)
+   */
+  #enterFinale(isSnowmanFlying) {
     if (this.#template.finale === 'scare') {
       this.#hasLunged = false;
+      this.#lungeAtS = this.#timing.SCARE.STILL_S + (isSnowmanFlying ? this.#timing.FLY_S : 0);
       this.#enter('scaring');
     } else this.#enter('celebrating');
   }
 
   /** Lunge once after the still beat; snap the photo at the reaction. */
   #updateScare() {
-    const { STILL_S, LUNGE_S, REACT_S } = this.#timing.SCARE;
-    if (!this.#hasLunged && this.#elapsedS >= STILL_S) {
+    const { LUNGE_S, REACT_S } = this.#timing.SCARE;
+    if (!this.#hasLunged && this.#elapsedS >= this.#lungeAtS) {
       this.#hasLunged = true;
       this.#hooks.onLunge?.({ spot: this.#template.spots.find((s) => s.last === true) });
     }
-    if (this.#elapsedS >= STILL_S + LUNGE_S + REACT_S) {
+    if (this.#elapsedS >= this.#lungeAtS + LUNGE_S + REACT_S) {
       this.#enter('capturing');
       this.#hooks.onCapture?.();
     }
