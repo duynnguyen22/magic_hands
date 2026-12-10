@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFrameLoop } from './createFrameLoop.js';
 
 const STEPS = [
-  ['qualityFlow', 'update'], ['handInput', 'update'], ['coachFlow', 'update'], ['decor', 'update'], ['card', 'update'], ['game', 'update'],
+  ['qualityFlow', 'update'], ['handInput', 'update'], ['coachFlow', 'update'], ['demoFlow', 'update'], ['decor', 'update'], ['card', 'update'], ['game', 'update'],
   ['gameHud', 'render'], ['race', 'update'], ['raceHud', 'render'], ['ambientFlow', 'update'], ['snow', 'update'], ['items', 'update'], ['bursts', 'update'],
   ['hearts', 'update'], ['cursors', 'update'], ['cardFlow', 'update'], ['decorFlow', 'update'],
   ['stage', 'render'], ['cardFlow', 'afterRender'],
@@ -49,6 +49,7 @@ describe('createFrameLoop', () => {
     const { deps, loop } = setup({ delta: 0.5 });
     loop.tick();
     expect(deps.qualityFlow.update).toHaveBeenCalledWith(0.5); // the real frame time, not the capped step
+    expect(deps.demoFlow.update).toHaveBeenCalledWith(0.05);
     expect(deps.decor.update).toHaveBeenCalledWith(0.05);
     expect(deps.snow.update).toHaveBeenCalledWith(0.05, 12, 5000);
     expect(deps.items.update).toHaveBeenCalledWith(0.05, 12, 0.5);

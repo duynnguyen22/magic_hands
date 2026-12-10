@@ -14,7 +14,7 @@ import { MAX_FRAME_DT } from '../config.js';
  */
 export function createFrameLoop(deps) {
   const { clock, now, requestFrame, maxFrameDt = MAX_FRAME_DT } = deps;
-  const { qualityFlow, handInput, coachFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items } = deps;
+  const { qualityFlow, handInput, coachFlow, demoFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items } = deps;
   const { bursts, hearts, cursors, cardFlow, decorFlow, stage } = deps;
 
   function tick() {
@@ -25,6 +25,7 @@ export function createFrameLoop(deps) {
     const t = clock.elapsedTime;
     const nowMs = now();
     coachFlow.update(nowMs, handInput.update(nowMs)); // camera frame → Actions, then the coach reads it
+    demoFlow.update(dt); // the laptop-only screen's attract loop: an input source, so before the yard's grace clock
     decor.update(dt);
     card.update(dt);
     game.update(dt);

@@ -9,21 +9,24 @@ const PREVIEW_LINK = 'https://magic.test/c?c=840-1&n=Lan';
 const FRIEND = { score: 840, seed: 1, name: 'Lan' };
 
 /** Fakes that record what the flow asks of the screens. */
-function setup({ challenge = null, getName, gatePhone = false, clipboard = { writeText: vi.fn(async () => {}) } } = {}) {
+function setup({
+  challenge = null, getName, gatePhone = false, clipboard = { writeText: vi.fn(async () => {}) }, nav,
+  demo = { start: vi.fn(), stop: vi.fn() },
+} = {}) {
   const handlers = {};
   const startScreen = { showChallenge: vi.fn() };
   const results = { onCopyLink: (fn) => { handlers.copy = fn; }, selectLink: vi.fn() };
   const phoneGate = {
     show: vi.fn(), hide: vi.fn(), selectLink: vi.fn(),
     onCopy: (fn) => { handlers.gateCopy = fn; }, onPlayAnyway: (fn) => { handlers.playAnyway = fn; },
-    onEmail: (fn) => { handlers.gateEmail = fn; },
+    onEmail: (fn) => { handlers.gateEmail = fn; }, onShare: (fn) => { handlers.gateShare = fn; },
   };
   const track = vi.fn();
   const toast = { show: vi.fn() };
   const flow = createChallengeFlow({
-    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast, track, getName,
+    challenge, pageUrl: PAGE, startScreen, results, phoneGate, gatePhone, clipboard, toast, track, getName, demo, nav,
   });
-  return { flow, startScreen, results, phoneGate, toast, clipboard, handlers, track };
+  return { flow, startScreen, results, phoneGate, toast, clipboard, handlers, track, demo };
 }
 
 describe('createChallengeFlow: the start screen and the round', () => {
@@ -126,6 +129,63 @@ describe('createChallengeFlow: the laptop-only screen', () => {
 
   it('stays hidden on a laptop', () => {
     expect(setup().phoneGate.show).not.toHaveBeenCalled();
+  });
+});
+
+describe('createChallengeFlow: the attract demo behind the laptop-only screen', () => {
+  it('starts once, after the screen shows; never on a laptop', () => {
+    const { phoneGate, demo } = setup({ gatePhone: true });
+    expect(demo.start).toHaveBeenCalledTimes(1);
+    expect(demo.start.mock.invocationCallOrder[0]).toBeGreaterThan(phoneGate.show.mock.invocationCallOrder[0]);
+    expect(setup().demo.start).not.toHaveBeenCalled();
+  });
+
+  it('stops the demo, then hides the screen, then counts try anyway', () => {
+    const friend = setup({ challenge: FRIEND, gatePhone: true });
+    friend.handlers.playAnyway();
+    expect(friend.demo.stop.mock.invocationCallOrder[0]).toBeLessThan(friend.phoneGate.hide.mock.invocationCallOrder[0]);
+    expect(friend.track).toHaveBeenCalledWith(EVENTS.GATE_TRY_ANYWAY, { challenged: true });
+    const plain = setup({ gatePhone: true });
+    plain.handlers.playAnyway();
+    expect(plain.track).toHaveBeenCalledWith(EVENTS.GATE_TRY_ANYWAY, { challenged: false });
+  });
+});
+
+describe('createChallengeFlow: the share button', () => {
+  const share = () => vi.fn(async () => {});
+
+  it('shows only where the phone has a share sheet', () => {
+    expect(setup({ gatePhone: true }).phoneGate.show.mock.calls[0][0].canShare).toBe(false);
+    const withShare = setup({ gatePhone: true, nav: { share: share() } });
+    expect(withShare.phoneGate.show.mock.calls[0][0].canShare).toBe(true);
+  });
+
+  it('shares the link and counts it, leaving the clipboard alone', async () => {
+    const nav = { share: share() };
+    const { handlers, track, clipboard } = setup({ challenge: FRIEND, gatePhone: true, nav });
+    await handlers.gateShare();
+    expect(nav.share).toHaveBeenCalledWith({
+      title: MESSAGES.phoneGateShareTitle, text: MESSAGES.phoneGateShareText, url: PREVIEW_LINK,
+    });
+    expect(track).toHaveBeenCalledWith(EVENTS.GATE_LINK_SENT, { method: 'share' });
+    expect(clipboard.writeText).not.toHaveBeenCalled();
+  });
+
+  it('counts nothing when the player closes the share sheet', async () => {
+    const nav = { share: vi.fn(async () => { throw Object.assign(new Error('closed'), { name: 'AbortError' }); }) };
+    const { handlers, track, clipboard } = setup({ gatePhone: true, nav });
+    await handlers.gateShare();
+    expect(track).not.toHaveBeenCalledWith(EVENTS.GATE_LINK_SENT, expect.anything());
+    expect(clipboard.writeText).not.toHaveBeenCalled();
+  });
+
+  it('falls back to copying the link when the share fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const nav = { share: vi.fn(async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); }) };
+    const { handlers, track, clipboard } = setup({ gatePhone: true, nav });
+    await handlers.gateShare();
+    expect(clipboard.writeText).toHaveBeenCalledWith(PAGE);
+    expect(track).toHaveBeenCalledWith(EVENTS.GATE_LINK_SENT, { method: 'copy' });
   });
 });
 

@@ -3,30 +3,8 @@
  * overrides through their constructors, so tests can pass their own values.
  */
 
-/** Single-hand gesture timing. */
-export const GESTURE = Object.freeze({
-  HOLD_MS: 350,               // a gesture must be held this long before it fires
-  REPEAT_MS: 1400,            // keep holding = keep firing at this pace
-  MIN_SCORE: 0.6,             // below this confidence a gesture counts as "None"
-  BLIZZARD_COOLDOWN_MS: 6000, // a wipe can't start another blizzard faster than this
-});
-
-/** One-hand wipe 👋 (open palm swept side to side) → blizzard. Distances are fractions of the image width. */
-export const WIPE = Object.freeze({
-  MIN_STROKE: 0.12,    // a sweep must cover at least this much; also the jitter allowance at the turns
-  STROKE_GAP_MS: 500,  // each sweep must land within this long of the last, so a slow drift isn't a wipe
-  STROKES: 3,          // left-right-left (or right-left-right)
-});
-
-/** Two-hand heart 🫶. Distances are in "hand sizes" (wrist → middle knuckle). */
-export const HEART = Object.freeze({
-  TOUCH: 1.1,       // how close the top fingertips / thumbs must be
-  ABOVE: 0.05,      // how far the fingertips must sit above the thumbs
-  APART: 0.45,      // how far apart the wrists must be
-  HOLD_MS: 200,     // hold time before it fires
-  GRACE_MS: 400,    // tracking may flicker this long without breaking the heart
-  REPEAT_MS: 2200,  // keep holding = more hearts at this pace
-});
+export * from './config/input.js';
+export * from './config/play.js';
 
 /** Spawned 3D items. */
 export const ITEMS = Object.freeze({
@@ -45,6 +23,21 @@ export const DECOR = Object.freeze({
   CONFETTI_Y: 0.16,     // … at this screen height (0 = top)
   DESIGN_ASPECT: 1.6,   // the layout is tuned for this view aspect (w/h) …
   MIN_FIT: 0.55,        // … narrower windows shrink the pieces, down to this factor
+});
+
+/**
+ * 📺 The laptop-only screen's attract loop (decor/AttractDemo): the yard builds itself behind the gate,
+ * spot by spot in DECOR_SPOTS order, celebrates, melts and starts over. Seconds of game time.
+ */
+export const DEMO = Object.freeze({
+  START_S: 1,          // quiet time before the first piece of each loop
+  STEP_S: 1.5,         // between two pieces
+  // between two pieces of the same kind (the two 🍬, the two 🎁): longer than DECOR.REPLACE_GRACE_S,
+  // or DecorScene ignores the second one as a held pose
+  REPEAT_GAP_S: DECOR.REPLACE_GRACE_S + 0.4,
+  HOLD_S: 4,           // the finished yard (confetti, cheer, toast) stays this long, then it melts …
+  REST_S: 2,           // … and the next loop starts this long after the melt (ITEMS.MELT_RATE needs ~1.4 s)
+  FROM_Y: 0.95,        // pieces fly up from this camera-image height (NormPoint y), under their own spot
 });
 
 /** Falling snow and blizzards. */
@@ -74,26 +67,6 @@ export const BACKDROP = Object.freeze({
   HILL_WIDTH: 90,         // world units; wider than the widest view at the hills' depth
   TIME_WRAP_S: 3600,      // shader clock wraps here so float precision never jitters
 });
-
-/** MediaPipe gesture recognizer. */
-export const MEDIAPIPE = Object.freeze({
-  // Served from node_modules by the mediapipe-wasm plugin in vite.config.js.
-  // `import.meta.env` is Vite's: server entries (api/) import this file outside Vite.
-  WASM_URL: `${import.meta.env?.BASE_URL ?? '/'}mediapipe/wasm`,
-  MODEL_URL:
-    'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
-  NUM_HANDS: 2,
-  RACE_NUM_HANDS: 4, // two players, two hands each; costs frame rate, so only while a race is on
-  MIN_CONFIDENCE: 0.4, // a bit below the 0.5 default so awkward poses stay tracked
-});
-
-/**
- * Camera request (an ideal, not a must: the browser may pick another size).
- * 1280×720 keeps the card photo sharp (the 1080×1350 export would upscale a 640×480
- * frame ~3.75×); MediaPipe downsamples internally. Nothing else assumes this size:
- * the overlay, crop and heart maths all read the video's actual videoWidth/Height.
- */
-export const CAMERA = Object.freeze({ WIDTH: 1280, HEIGHT: 720 });
 
 /**
  * Quality steps for slow laptops (integrated GPUs): when the frame rate stays low, step down one
@@ -141,86 +114,6 @@ export const CARD = Object.freeze({
   }),
 });
 
-const MS_PER_S = 1000;
-
-/** 🎯 Gesture Rush: make the shown gesture before its timer runs out. */
-export const GAME = Object.freeze({
-  ROUND_S: 60,              // length of a round
-  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
-  STEP_S: 1,                // seconds per countdown number
-  ITEMS: Object.freeze(['tree', 'snowman', 'gift', 'candy', 'star', 'hat']), // item targets
-  PRACTICE_ITEMS: Object.freeze(['tree', 'snowman', 'gift']), // untimed targets before a browser's first round
-  BONUS_KINDS: Object.freeze(['hearts', 'blizzard']), // bonus targets: hand heart, wipe
-  BONUS_CHANCE: 0.15,       // chance a new target is a bonus
-  BONUS_MIN_START_S: 5,     // no bonus in the first seconds of a round
-  BONUS_GAP_S: 8,           // bonuses at least this far apart
-  // no blizzard target until a wipe can fire again (any blizzard, even an ignored one, starts the cooldown)
-  BLIZZARD_REST_S: GESTURE.BLIZZARD_COOLDOWN_MS / MS_PER_S,
-  BONUS_FACTOR: 3,          // bonus targets score this many times more
-  LIMIT_START_S: 3,         // time per target at streak 0
-  LIMIT_STEP_S: 0.15,       // less time per streak step
-  LIMIT_MIN_S: 1.2,         // never less than this
-  BONUS_LIMIT_S: 4,         // bonus targets always get this long (harder to make)
-  BASE_POINTS: 100,         // points per hit
-  SPEED_POINTS: 100,        // extra points for an instant hit, scaled by time left
-  // [streak reached, multiplier], highest first
-  MULTIPLIERS: Object.freeze([Object.freeze([10, 4]), Object.freeze([6, 3]), Object.freeze([3, 2])]),
-  HELD_GRACE_S: 1.5,        // a repeat of the item just hit is ignored this long (> GESTURE.REPEAT_MS)
-  ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
-});
-
-/** 🏁 Gesture Race: two players, one shared target, first correct gesture scores. Reuses Rush's targets. */
-export const RACE = Object.freeze({
-  PLAYERS: 2,
-  ROUND_S: 60,              // length of a round
-  COUNTDOWN_FROM: 3,        // 3-2-1 before the round
-  STEP_S: 1,                // seconds per countdown number
-  TARGET_LIMIT_S: 4,        // every target gets this long; nobody made it -> the next one
-  POINTS: 1,                // per item target
-  BONUS_POINTS: 3,          // per bonus target (hearts, blizzard)
-  ITEMS: GAME.ITEMS,
-  BONUS_KINDS: GAME.BONUS_KINDS,
-  BONUS_CHANCE: GAME.BONUS_CHANCE,
-  BONUS_MIN_START_S: GAME.BONUS_MIN_START_S,
-  BONUS_GAP_S: GAME.BONUS_GAP_S,
-  BLIZZARD_REST_S: GAME.BLIZZARD_REST_S,
-  HELD_GRACE_S: GAME.HELD_GRACE_S,
-  ITEM_LIFETIME_S: GAME.ITEM_LIFETIME_S,
-});
-
-/** 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/20261204000000_leaderboard.sql. */
-export const LEADERBOARD = Object.freeze({
-  SUBMIT_PATH: '/rest/v1/rpc/submit_score',
-  TOP_PATH: '/rest/v1/rpc/top_scores',
-  TOP_COUNT: 10,     // names shown on the results screen
-  MAX_HITS: 120,     // a held gesture fires after ~0.35 s; one hit per 0.5 s for 60 s is beyond any hand
-  TIMEOUT_MS: 8000,  // a request still unanswered by then gives up, so the results never say "Loading…" forever
-});
-
-/** Preset leaderboard names, "<Adjective> <Noun> <1..MAX_NUMBER>": no free text to moderate. */
-export const PLAYER_NAMES = Object.freeze({
-  ADJECTIVES: Object.freeze(['Jolly', 'Frosty', 'Merry', 'Snowy', 'Sparkly', 'Cosy',
-    'Twinkly', 'Sleepy', 'Speedy', 'Giggly', 'Brave', 'Fuzzy']),
-  NOUNS: Object.freeze(['Elf', 'Reindeer', 'Snowman', 'Penguin', 'Owl', 'Fox',
-    'Gingerbread', 'Robin', 'Moose', 'Yeti', 'Otter', 'Pinecone']),
-  MAX_NUMBER: 99,
-});
-
-export const CHALLENGE = Object.freeze({
-  PARAM: 'c',               // query parameter: `<score>-<seed in base 36>`
-  NAME_PARAM: 'n',          // query parameter: the challenger's name
-  MAX_SCORE: 100_000,       // a link claiming more is tampered (a real round stays far below)
-  NAME_MAX_CHARS: 24,       // longer names are cut
-  LINK_PATH: '/c',          // shared links go here so chat crawlers get the preview page
-});
-
-/** Link preview (game/challengePreview): the card image size and the page title without a challenge. */
-export const PREVIEW = Object.freeze({
-  IMAGE_WIDTH: 1200,
-  IMAGE_HEIGHT: 630,
-  DEFAULT_TITLE: 'Magic Hands 🎄',
-});
-
 export const ANALYTICS = Object.freeze({
   EVENTS_PATH: '/rest/v1/events', // the Supabase REST endpoint of the events table
   NAME_MAX_CHARS: 40,             // the table's check on `name`
@@ -228,12 +121,13 @@ export const ANALYTICS = Object.freeze({
 
 /**
  * The funnel the product test counts (docs/superpowers/plans/2026-12-03-product-test-launch.md):
- * page_opened → (phone_gated | camera_started) → first_gesture → rush_finished → challenge_sent → challenge_opened.
+ * page_opened → (phone_gated → gate_link_sent | gate_try_anyway) | camera_started → first_gesture → rush_finished → challenge_sent → challenge_opened.
  */
 export const EVENTS = Object.freeze({
   PAGE_OPENED: 'page_opened',
   PHONE_GATED: 'phone_gated',           // { challenged }
-  GATE_LINK_SENT: 'gate_link_sent',     // { method: 'copy' | 'email' }
+  GATE_LINK_SENT: 'gate_link_sent',     // { method: 'copy' | 'email' | 'share' }
+  GATE_TRY_ANYWAY: 'gate_try_anyway',   // { challenged }: "Try anyway" on the laptop-only screen
   CHALLENGE_OPENED: 'challenge_opened', // { score }
   CAMERA_STARTED: 'camera_started',     // camera on and hand model loaded
   CAMERA_FAILED: 'camera_failed',       // { reason: error name }
@@ -255,18 +149,3 @@ export const ERRORS = Object.freeze({
   MESSAGE_MAX_CHARS: 160, // longer messages are cut
 });
 
-/** "Show me your hand" coaching until the first gesture fires (gestures/HandCoach). */
-export const COACH = Object.freeze({
-  NO_HAND_MS: 4000,      // no hand seen this long → "hold one hand up"
-  NO_GESTURE_MS: 5000,   // a hand seen this long without a gesture → "hold a pose still"
-  DARK_AFTER_MS: 2000,   // give the webcam's auto-exposure this long before calling the room dark
-});
-
-/** Room brightness from the camera (input/lightLevel), 0..255 luma. */
-export const LIGHT = Object.freeze({
-  SAMPLE_MS: 1000,       // read the camera's brightness this often
-  SAMPLE_W: 32,          // into a canvas this small (enough for an average)
-  SAMPLE_H: 18,
-  DARK_BELOW: 50,        // darker than this → the low-light hint …
-  LIGHT_ABOVE: 65,       // … which stays until it's brighter than this (no flicker at the edge)
-});

@@ -50,9 +50,72 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 16px;
-  background: rgba(5, 6, 26, 0.92);
+  padding: 12px;
+  /* Dark behind the card, fading to clear at the bottom so the live 3D scene shows through. */
+  background: linear-gradient(180deg, rgba(5, 6, 26, 0.85) 0%, rgba(5, 6, 26, 0.55) 45%, rgba(5, 6, 26, 0.08) 100%);
 }
-#phone-gate h1 { font-size: 28px; }
+#phone-gate .card {
+  width: 100%;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 18px 20px 14px;
+  background: rgba(16, 22, 56, 0.9);
+}
+#phone-gate h1 { font-size: 24px; margin-bottom: 6px; }
+#phone-gate p { font-size: 14px; margin: 0 0 12px; }
 #phone-gate-line { color: #ffd23f; font-weight: 700; opacity: 1; }
-.share-email { display: inline-block; margin-top: 16px; color: #9fb4ff; }
+#phone-gate-line:empty { display: none; } /* no challenge: no blank gap above the explanation */
+#phone-gate .share-link { margin-top: 12px; }
+.share-native {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #ff4d5a, #c1121f);
+  box-shadow: 0 5px 0 #7a0a13, 0 8px 20px rgba(230, 57, 70, 0.45);
+  transition: transform 0.1s;
+}
+.share-native:active { transform: translateY(4px); box-shadow: 0 1px 0 #7a0a13; }
+.share-native[hidden] { display: none; }
+.share-email { display: inline-block; margin-top: 12px; font-size: 14px; color: #9fb4ff; }
+#phone-gate .ghost { display: block; margin: 8px auto 0; font-size: 13px; }
+
+/* While the phone gate is up, hide the desktop HUD so only the card and 3D backdrop show. */
+body.phone-gated #start,
+body.phone-gated #legend,
+body.phone-gated #hud-actions,
+body.phone-gated #cam-wrap,
+body.phone-gated #decor-hint,
+body.phone-gated #coach-hint {
+  visibility: hidden;
+}
+body.phone-gated #toast { z-index: 51; }
+
+/* Portrait phones: pin the card to the top half so the lower half stays open for the 3D scene. */
+@media (orientation: portrait) {
+  #phone-gate { place-items: start center; }
+  #phone-gate .card {
+    max-height: 50vh;
+    overflow-y: auto;
+    padding: 16px 16px 14px;
+    border-radius: 20px;
+  }
+  #phone-gate h1 { font-size: 22px; }
+  #phone-gate p { margin-bottom: 10px; }
+  #phone-gate .share-link { margin-top: 10px; }
+  .share-email { margin-top: 10px; }
+  body.phone-gated #toast { top: 50%; }
+}
+
+/* Landscape phones: the centred card fills most of the height, so toasts drop into the band under it instead of covering its title. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.phone-gated #toast {
+    top: auto;
+    bottom: 6px;
+    font-size: 24px;
+  }
+}
