@@ -9,6 +9,7 @@ import { CARD_TEMPLATES } from './templates.js';
  *   onPlace?: (e: { spot: import('./templates.js').Spot, item: string, from: unknown }) => void,
  *   onReject?: (e: { item: string, from: unknown, reason: 'wrong' | 'last' }) => void,
  *   onLunge?: (e: { spot: import('./templates.js').Spot }) => void,
+ *   onCrack?: (e: { spot: import('./templates.js').Spot }) => void,
  *   onCountdown?: (n: number) => void,
  *   onCapture?: () => void,
  *   onReset?: () => void,
@@ -30,6 +31,7 @@ export class CardMode {
   #elapsedS = 0; // time spent in the current phase or countdown step
   #count = 0; // countdown number currently shown
   #hasLunged = false; // the scare's lunge fired this round
+  #hasCracked = false; // the scare's impact (onCrack) fired this round
   #lungeAtS = 0; // scare time at which the lunge fires (after the snowman lands, on a first scare)
   #hideMeFlag = false;
   #clockS = 0; // time since construction, advanced only by update(dt)
@@ -160,7 +162,7 @@ export class CardMode {
    */
   #enterFinale(isSnowmanFlying) {
     if (this.#template.finale === 'scare') {
-      this.#hasLunged = false;
+      this.#hasLunged = this.#hasCracked = false;
       this.#lungeAtS = this.#timing.SCARE.STILL_S + (isSnowmanFlying ? this.#timing.FLY_S : 0);
       this.#enter('scaring');
     } else this.#enter('celebrating');
@@ -171,13 +173,18 @@ export class CardMode {
     const { LUNGE_S, REACT_S } = this.#timing.SCARE;
     if (!this.#hasLunged && this.#elapsedS >= this.#lungeAtS) {
       this.#hasLunged = true;
-      this.#hooks.onLunge?.({ spot: this.#template.spots.find((s) => s.last === true) });
+      this.#hooks.onLunge?.({ spot: this.#lastSpot() });
+    }
+    if (!this.#hasCracked && this.#elapsedS >= this.#lungeAtS + LUNGE_S) {
+      this.#hasCracked = true; this.#hooks.onCrack?.({ spot: this.#lastSpot() });
     }
     if (this.#elapsedS >= this.#lungeAtS + LUNGE_S + REACT_S) {
       this.#enter('capturing');
       this.#hooks.onCapture?.();
     }
   }
+
+  #lastSpot() { return this.#template.spots.find((s) => s.last === true); }
 
   #enter(phase) {
     this.#phase = phase;
