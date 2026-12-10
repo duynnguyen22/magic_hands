@@ -38,7 +38,7 @@ const CONFETTI_X = Object.freeze([0.1, 0.9]);
  * @returns {import('../card/CardMode.js').CardHooks}
  */
 export function createCardHooks(deps) {
-  const { stage, overlay, countdown, sfx, toast } = deps;
+  const { stage, overlay, countdown, sfx } = deps;
   const placed = new Map(); // spot id → placed object, for the scare
   const scare = scareHooks(deps, placed);
   // Last phase/session announced, so a repeat announcement (Hide me) doesn't replay one-off effects.
@@ -52,25 +52,20 @@ export function createCardHooks(deps) {
     lastSession = card.session;
     showView(deps, phase, card.hideMe);
     if (['preview', 'building', 'off'].includes(phase)) scare.setAngry(false);
+    scare.onPhase(phase, isNew);
     if (phase === 'off') {
       overlay.hide();
       return;
     }
     overlay.show(card.template, stage.cardRect());
     overlay.setTitleVisible(phase !== 'building');
-    if (!isNew) return;
-    // A fresh (or restarted) card starts empty, free-play leftovers included.
-    if (phase === 'building') {
-      placed.clear();
-      deps.items.meltAll();
-    }
-    if (phase === 'celebrating') celebrate(deps, card.template);
-    if (phase === 'countdown') toast.show(MESSAGES.smile);
+    if (isNew) onNewPhase(deps, placed, phase, card.template);
   }
 
   return {
     ...itemHooks(deps, placed),
     onLunge: scare.onLunge,
+    onCrack: scare.onCrack,
     onPhase,
     onCountdown(n) {
       countdown.show(n);
@@ -78,6 +73,17 @@ export function createCardHooks(deps) {
     },
     onCapture: deps.requestCapture,
   };
+}
+
+/** One-off reactions when a phase is entered (not for a repeat announcement such as Hide me). */
+function onNewPhase(deps, placed, phase, template) {
+  // A fresh (or restarted) card starts empty, free-play leftovers included.
+  if (phase === 'building') {
+    placed.clear();
+    deps.items.meltAll();
+  }
+  if (phase === 'celebrating') celebrate(deps, template);
+  if (phase === 'countdown') deps.toast.show(MESSAGES.smile);
 }
 
 /** Items flying onto the card, tumbling off it, or melting when it is emptied. */
@@ -124,8 +130,8 @@ function celebrate({ stage, bursts, sfx, toast }, template) {
   toast.show(MESSAGES.cardDone);
 }
 
-/** The Surprise! finale: the last piece turns angry, lunges at the camera with a roar and a shake. */
-function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
+/** The Surprise! finale: the last piece turns angry, lunges at the camera with a roar and a shake, and the border cracks at the peak. */
+function scareHooks({ stage, sfx, shakeTarget, overlay, getCard }, placed) {
   const lastObject = () => {
     const spot = getCard().template.spots.find((s) => s.last);
     return spot && placed.get(spot.id);
@@ -144,6 +150,14 @@ function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
       });
       sfx.play('roar');
       replay(shakeTarget, 'scare-shake', ['scare-shake']);
+    },
+    /** A repeat announcement (Hide me, `isNew` false) keeps the crack; a new card, a retake's scare or leaving clears it. */
+    onPhase(phase, isNew) {
+      if (isNew && ['building', 'scaring', 'off'].includes(phase)) overlay.clearCrack();
+    },
+    onCrack() {
+      overlay.crack();
+      sfx.play('crack');
     },
   };
 }

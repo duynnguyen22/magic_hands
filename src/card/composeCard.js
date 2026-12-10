@@ -81,13 +81,14 @@ export function composeCard({
  * when the name changes, without retaking the photo.
  * @param {HTMLCanvasElement} base
  * @param {import('./templates.js').CardTemplate} template
- * @param {{ name?: string, date?: string, createCanvas?: (w:number,h:number)=>HTMLCanvasElement }} [text]
+ * @param {{ name?: string, date?: string, crack?: import('./crackPattern.js').CrackState | null,
+ *   createCanvas?: (w:number,h:number)=>HTMLCanvasElement }} [text]  `crack` keeps the Surprise! crack in the photo
  * @returns {HTMLCanvasElement}
  */
-export function frameCard(base, template, { name = '', date = '', createCanvas = defaultCreateCanvas } = {}) {
+export function frameCard(base, template, { name = '', date = '', crack = null, createCanvas = defaultCreateCanvas } = {}) {
   const canvas = createCanvas(base.width, base.height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(base, 0, 0);
-  paintCardFrame(ctx, canvas.width, canvas.height, template, { name, date, showTitle: true });
+  paintCardFrame(ctx, canvas.width, canvas.height, template, { name, date, showTitle: true, crack });
   return canvas;
 }
