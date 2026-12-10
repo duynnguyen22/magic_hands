@@ -26,7 +26,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci && npm run check` on Node 22 (`.nvm
 for every pull request and every push to `main`, and keeps the built `dist/` as a download for 7 days.
 A second job runs `npm run test:e2e` beside it and keeps the Playwright report for 7 days when it fails.
 
-No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `D` (today's Daily Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `Esc` (leave the race, game or card). Shift+digit reads the physical digit key (`event.code`), so `Shift+1` spawns in every mode and AZERTY digit keys spawn without Shift.
+No camera? Click "No camera? Use the keyboard" and use keys `1–7`, `0`, `B`, `M`, `C` (card), `H` (hide me), `G` (Gesture Rush), `D` (today's Daily Rush), `V` (Gesture Race; hold `Shift` with a key to play for the right-hand player), `?` (replay the newbie tour), `Esc` (leave the race, game or card). Shift+digit reads the physical digit key (`event.code`), so `Shift+1` spawns in every mode and AZERTY digit keys spawn without Shift.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ src/
                        coach, light) and config/play.js (Rush, Race, leaderboard, challenge, preview): import from
                        config.js only.
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
-  style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
+  style.css            Imports tour.css (the newbie tour's driver.js popover), card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
                        game-mode.css (Gesture Rush board, target card, results), challenge.css, leaderboard.css
                        (results: top 10 + rating), race-mode.css (Gesture Race split board, divider, results) and privacy.css
                        (start screen privacy note).
@@ -66,6 +66,11 @@ src/
     createHandInput.js      Per frame: camera frame → hand overlay, cursors, gesture label, Actions; counts first_gesture.
     createFrameLoop.js      The main loop: calls every per-frame module in the documented order.
     createCoachFlow.js      Coaching on the frame loop: hand count + room light → HandCoach → CoachHint; coach_shown.
+    createTourFlow.js       The newbie screen tour: once per browser when free play begins (createStartup's onFreePlay),
+                            replayed by the ❓ button / `?` (a `tourStart` Action, free play only); tour_finished { step, completed }.
+                            tourHandlers.js is its Action for createActionHandler, which drops every Action while the tour is open.
+    tourSteps.js            Pure: the tour's steps (legend, camera in camera play, the three mode buttons) from MESSAGES.tour.
+    tourFlag.js             This browser has seen the tour (blocked storage counts as seen).
     QualityGovernor.js      Pure: smoothed frame rate under QUALITY.MIN_FPS for a while → one level down, never up.
     createQualityFlow.js    Applies a lower level (pixel ratio, snow, detect every Nth frame); quality_lowered.
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
@@ -163,7 +168,7 @@ src/
   scene/               Stage (renderer/camera/lights/coords), environment (static backdrop: hills + instanced pines,
                        cabin, fairy lights, twinkling stars, moon), aurora, twinklePoints, textures, shapes;
                        pure: hillProfile, fairyLights.
-  ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
+  ui/                  DOM widgets: Tour (the ONLY file that imports driver.js), Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
                        Countdown, CardPreview, CardHud, GameHud, GameResults (+ LeaderboardPanel), RaceHud, RaceResults
                        (hudHelpers.js: pop/shake helpers they share; raceHalf.js: one player's half of the RaceHud), PhoneGate (laptop-only screen with a share button;
                        `body.phone-gated` while shown), CoachHint. index.js re-exports them for main.js (it creates nothing).
@@ -252,7 +257,7 @@ checks are courtesy, not security. The player's name lives in one createPlayerNa
 
 Funnel events (config EVENTS): main.js makes one createEventLog from VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
 and hands `track` to createStartup, createChallengeFlow, createGameHooks, createCoachFlow, createRatingFlow
-(`rating_given`), createRaceHooks (`race_finished` { scores }) and createQualityFlow
+(`rating_given`), createTourFlow (`tour_finished` { step, completed }), createRaceHooks (`race_finished` { scores }) and createQualityFlow
 (`once` to createHandInput). `bindErrorReport` sends `js_error` (window errors, unhandled rejections, a lost WebGL
 context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
 `ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
@@ -277,6 +282,13 @@ it. The next-spot hint is off while the demo runs (decorFlow.isFreePlay). Share 
 without `navigator.share`; a closed sheet is not an error; a refused share copies the link instead).
 Try anyway: demo.stop() (items.meltAll + decor.reset) → gate hidden → the normal start screen; `gate_try_anyway`.
 ```
+
+Newbie tour: createStartup calls `onFreePlay` after plain Start or keyboard-only (not after a mode shortcut); createTourFlow
+starts the tour unless tourFlag is set. While it is open createActionHandler drops every Action (nothing builds under the
+overlay) and createCoachFlow is paused (`isPaused`), so the first tour delays the coach's clock. `Tour` leaves out steps
+whose part isn't laid out (the cheat sheet in narrow windows) and keeps the spotlit buttons unclickable. Closing it any way (Done,
+Esc, ✕, a click outside) sets the flag and sends `tour_finished`. `?` / ❓ → `tourStart`, refused while a card, Rush or a
+race is on.
 
 Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → demoFlow.update → decor.update → card.update → game.update → gameHud.render → race.update → raceHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
 hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
@@ -405,6 +417,8 @@ photo has to be read in the same task.
     `satori` and `@resvg/resvg-js` (server only, `api/og`, both MPL-2.0) render text to a PNG on the server, which a
     20-line helper can't do; SVG previews don't show in Zalo or Facebook. `@vercel/og` was dropped: its 0.x pulls in
     sharp with open CVEs and its 1.x can't load in plain Node.
+    `driver.js` (MIT, ~15 KB gzipped + 2 KB CSS, no dependencies) draws the newbie tour's spotlight and popover and handles placement,
+    resizes and the keyboard; only `ui/Tour.js` imports it. Shepherd.js and Intro.js are AGPL.
 
 ## Testing rules
 
@@ -416,14 +430,14 @@ photo has to be read in the same task.
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
     `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `AttractDemo`, `nativeShare`, `leaderboardSql` (supabase/),
     plus `api/c` and `api/og` (the og test renders a real PNG; `c.test` also loads both entries in plain Node), `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
-    `createGameHooks`, `createRaceHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow`, `createDemoFlow` and `createFrameLoop`, with fakes.
+    `createGameHooks`, `createRaceHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow`, `createTourFlow`, `tourSteps`, `tourFlag`, `createDemoFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
 23. three.js/DOM/WebAudio modules aren't unit tested. Verify them in the browser
     (keyboard mode is enough for items and effects; gestures need a real camera).
 24. **Smoke tests** (`e2e/*.e2e.js`, not `*.spec.js`, which Vitest would run) play the production build with the
-    keyboard in headless Chromium: build the yard, make a card, play a Rush round to the results. A phone journey
+    keyboard in headless Chromium: the newbie tour once (then the flag is preset), build the yard, make a card, play a Rush round to the results. A phone journey
     (`e2e/phoneGate.e2e.js`) runs touch-only (`isMobile` + `hasTouch` make `(any-pointer: fine)` false): the gate
     shows, the yard builds itself behind it with no key pressed, Try anyway brings back the start screen. They fail on
     any console error or a request to another host. `e2e/fakeBackend.js` answers Supabase (the build points at a

@@ -4,6 +4,7 @@
 @import './race-mode.css'; /* Gesture Race: split board, divider, results */
 @import './challenge.css'; /* Challenge links: start banner, results link, laptop-only screen */
 @import './coach.css'; /* First 30 s: the coaching line */
+@import './tour.css'; /* Newbie tour: the driver.js popover */
 @import './leaderboard.css'; /* Gesture Rush results: leaderboard and rating */
 @import './privacy.css'; /* Start screen: the privacy note */
 

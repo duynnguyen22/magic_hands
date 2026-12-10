@@ -14,3 +14,4 @@ export { RaceResults } from './RaceResults.js';
 export { PhoneGate } from './PhoneGate.js';
 export { SpotHint } from './SpotHint.js';
 export { CoachHint } from './CoachHint.js';
+export { Tour } from './Tour.js';

@@ -4,7 +4,7 @@ import { MESSAGES } from './messages.js';
 import { createStartup } from './createStartup.js';
 
 /** Fake start screen and camera; returns the start-screen handlers and the recorded events. */
-function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(async () => ({})) } = {}) {
+function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(async () => ({})), onFreePlay } = {}) {
   const handlers = {};
   const startScreen = {
     onStart: (fn) => { handlers.start = fn; }, onStartCard: (fn) => { handlers.card = fn; },
@@ -18,7 +18,7 @@ function setup({ startCamera = vi.fn(async () => ({})), createTracker = vi.fn(as
   const startup = createStartup({
     startScreen, toast: { show: vi.fn() }, sfx: { unlock: vi.fn() },
     dom: { video: {}, bgVideo: {}, cam: { classList: { add: vi.fn() } } },
-    startCamera, createTracker, dispatch, track,
+    startCamera, createTracker, dispatch, track, onFreePlay,
   });
   return { handlers, track, startScreen, startup, dispatch };
 }
@@ -101,5 +101,25 @@ describe('createStartup: keyboard-only flag', () => {
     handlers.keyboard();
     await handlers.start();
     expect(startup.isKeyboardOnly()).toBe(true);
+  });
+});
+describe('createStartup: free play begins', () => {
+  it('calls onFreePlay after Start the magic and after keyboard-only', async () => {
+    const onFreePlay = vi.fn();
+    const { handlers, startScreen } = setup({ onFreePlay });
+    await handlers.start();
+    expect(onFreePlay).toHaveBeenCalledTimes(1);
+    expect(startScreen.hide).toHaveBeenCalledTimes(1); // after the start screen is gone
+    handlers.keyboard();
+    expect(onFreePlay).toHaveBeenCalledTimes(2);
+  });
+  it('does not call onFreePlay on the card / game / daily / race shortcuts, nor when the camera fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onFreePlay = vi.fn();
+    const { handlers } = setup({ onFreePlay });
+    for (const mode of ['card', 'game', 'daily', 'race']) await handlers[mode]();
+    const failed = setup({ onFreePlay, startCamera: vi.fn(async () => { throw new Error('no'); }) });
+    await failed.handlers.start();
+    expect(onFreePlay).not.toHaveBeenCalled();
   });
 });

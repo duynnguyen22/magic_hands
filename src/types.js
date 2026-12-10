@@ -33,12 +33,14 @@
  *   | { type: 'gameSkipPractice' }
  *   | { type: 'raceStart' }
  *   | { type: 'raceExit' }
+ *   | { type: 'tourStart' }
  *   | { type: 'leave' }} Action
  *
  * `player` (spawn, hearts, blizzard) says who made it: 0 left, 1 right. Absent means player 0.
  * The race's hand input sets it, and Shift on the keyboard sets it to 1.
  * `raceStart` (V) starts a two-player race; `raceExit` leaves it.
  * `leave` (Esc) backs out of whatever mode is on: the race, else the game, else the card.
+ * `tourStart` (?, the ❓ button) replays the newbie screen tour in free play; every Action is dropped while it is open.
  * `gameStart.seed` replays a challenge's targets; without it the round gets a fresh seed. `gameDaily` starts a round on
  * today's Daily challenge seed (game/dailyChallenge).
  * `gameSkipPractice` (the Skip button) jumps from the first round's practice to the countdown.

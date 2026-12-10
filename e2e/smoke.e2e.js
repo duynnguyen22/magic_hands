@@ -37,6 +37,8 @@ const test = base.extend({
     page.on('console', (msg) => msg.type() === 'error' && errors.push(`console: ${msg.text()}`));
     const backend = await fakeBackend(page, new URL(baseURL).origin);
     await installGameClock(page);
+    // The newbie tour shows once per browser (app/tourFlag): these journeys are for a player who has seen it.
+    if (!test.info().title.includes('newbie tour')) await page.addInitScript(() => localStorage.setItem('magicHands.toured', '1'));
     await page.goto('/');
     await page.getByRole('button', { name: 'No camera? Use the keyboard' }).click();
     await expect(page.locator('#start')).toBeHidden();
@@ -80,6 +82,28 @@ async function fillSpots(page, hint) {
   return filled;
 }
 
+test('shows the newbie tour once and replays it with ?', async ({ page, app }) => {
+  const popover = page.locator('.driver-popover');
+  await expect(popover).toBeVisible(); // first visit: the tour opens by itself
+  await expect(popover).toContainText('1 of 4'); // keyboard play has no camera step
+  const hint = page.locator('#decor-hint');
+  const firstSpot = await hintState(hint);
+  await page.keyboard.press('1'); // dropped while the tour is open
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(hint).toBeVisible();
+  expect(await hintState(hint), 'a key under the tour must not fill a spot').toBe(firstSpot);
+  expect(await page.evaluate(() => localStorage.getItem('magicHands.toured'))).toBe('1');
+  await page.keyboard.press('?');
+  await expect(popover).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await page.locator('#tour-btn').click();
+  for (let step = 1; step < 4; step++) await popover.getByRole('button', { name: /Next/ }).click();
+  await popover.getByRole('button', { name: /Got it/ }).click();
+  await expect(popover).toBeHidden();
+  expect(app.events.filter((e) => e.name === 'tour_finished').map((e) => e.props.completed)).toEqual([false, false, true]);
+});
 test('builds the whole yard with the keyboard', async ({ page, app }) => {
   const hint = page.locator('#decor-hint');
   await expect(hint).toBeVisible();

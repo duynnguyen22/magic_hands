@@ -17,6 +17,36 @@ export const MESSAGES = Object.freeze({
     tryGesture: '✊ Now hold one pose still for a second, like a fist',
     tooDark: "💡 It's a bit dark for the camera: turn on a light or face a window",
   }),
+  /** The newbie screen tour (app/tourSteps): one entry per spotlit part, camera and keyboard wording. */
+  tour: Object.freeze({
+    next: 'Next ➡️',
+    prev: '⬅️ Back',
+    done: 'Got it! 🎉',
+    legend: Object.freeze({
+      title: '🎅 Your magic moves',
+      camera: 'Hold one of these poses still for a second and its item flies into the yard. Fill every spot to finish the scene!',
+      keyboard: 'Press 1–6 to drop an item into the yard, 7 for hearts, B for a blizzard and 0 to melt it all. Fill every spot to finish the scene!',
+    }),
+    camera: Object.freeze({
+      title: '📷 The camera sees you',
+      text: 'Keep one hand in the picture, palm to the camera, about an arm\'s length away. The label underneath names the pose it reads.',
+    }),
+    card: Object.freeze({
+      title: '🎴 Make a card',
+      camera: 'Decorate a photo of yourself with your gestures, then download it as a Christmas card.',
+      keyboard: 'Press C to decorate a Christmas card with the keys, then download it.',
+    }),
+    game: Object.freeze({
+      title: '🎯 Gesture Rush',
+      camera: 'A 60-second race against the clock: make the pose on the card as fast as you can. D plays today\'s Daily challenge.',
+      keyboard: 'Press G for a 60-second race against the clock, or D for today\'s Daily challenge.',
+    }),
+    race: Object.freeze({
+      title: '👥 Play together',
+      camera: 'Two players, one camera: each takes a half of the picture and races for the same pose. Click ❓ (or press ?) any time to see this tour again.',
+      keyboard: 'Press V for a two-player race: the right player holds Shift with a key. Press ? any time to see this tour again.',
+    }),
+  }),
   melt: ['Global warming! 🫠', 'Everything is melting!! 🫠', 'Spring came early… 🌷'],
   nothingToMelt: 'Nothing to melt… 🤷',
   blizzard: 'BLIZZARD! ❄️🌬️❄️',

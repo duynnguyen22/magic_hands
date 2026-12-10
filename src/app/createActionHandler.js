@@ -1,8 +1,11 @@
 import { MESSAGES } from './messages.js';
 import { pick } from '../utils/math.js';
 import { gameHandlers } from './gameHandlers.js';
+import { tourHandlers } from './tourHandlers.js';
 
 const HEART_SPARKLE = 0xff5c9a;
+/** The newbie tour when main.js passes none (tests): never open, nothing to start. */
+const NO_TOUR = Object.freeze({ isOpen: false, start() {} });
 
 /**
  * Builds the one function that carries out Actions. Inputs (gestures,
@@ -27,13 +30,19 @@ const HEART_SPARKLE = 0xff5c9a;
  * @param {() => void} deps.openPicker  shows the card layout picker
  * @param {() => boolean} deps.closePicker  hides it without picking; true if it was open
  * @param {() => number | undefined} [deps.challengeSeed]  the friend's seed while the page came from a challenge
+ * @param {{ isOpen: boolean, start(): void }} [deps.tour]  the newbie tour: while open, every Action is dropped
  * @param {() => number} [deps.now]
  * @returns {(action: import('../types.js').Action) => void}
  */
 export function createActionHandler(deps) {
-  const handlers = { ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps), ...gameHandlers(deps), ...raceHandlers(deps) };
+  const { tour = NO_TOUR } = deps;
+  const handlers = {
+    ...itemHandlers(deps), ...effectHandlers(deps), ...cardHandlers(deps), ...gameHandlers(deps), ...raceHandlers(deps),
+    ...tourHandlers({ ...deps, tour }),
+  };
 
   return (action) => {
+    if (tour.isOpen) return; // a pose or key under the tour's overlay must not build or start anything
     const handle = handlers[action.type];
     if (!handle) {
       console.warn('Unknown action', action);
