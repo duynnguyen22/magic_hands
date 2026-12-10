@@ -34,6 +34,7 @@ function actionForName(k) {
   if (k === 'm') return { type: 'toggleMute' };
   if (k === 'c') return { type: 'cardStart' };
   if (k === 'g') return { type: 'gameStart' };
+  if (k === 'd') return { type: 'gameDaily' };
   if (k === 'v') return { type: 'raceStart' };
   if (k === 'escape') return { type: 'leave' };
   if (k === 'h') return { type: 'toggleHideMe' };

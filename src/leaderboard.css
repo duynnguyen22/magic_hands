@@ -3,6 +3,29 @@
 
 #game-board { margin-top: 14px; text-align: left; }
 #game-board h3 { margin: 0 0 6px; font-size: 18px; text-align: center; }
+.board-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.board-tabs button {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.board-tabs button:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.board-tabs button[aria-selected="true"] {
+  background: rgba(255, 210, 63, 0.22);
+  border-color: #ffd23f;
+  color: #ffd23f;
+}
+.board-tabs button:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
 .board-name {
   display: flex;
   align-items: center;

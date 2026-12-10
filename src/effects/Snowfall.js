@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEATHER } from '../config.js';
+import { FLOW, WEATHER } from '../config.js';
 import { getGlowTexture } from '../scene/textures.js';
 import { randFloat } from '../utils/math.js';
 
@@ -12,6 +12,8 @@ export class Snowfall {
   #geometry;
   #speeds;
   #boost = 1;
+  #flowSpeed = 1;       // Gesture Rush streak: snow falls faster (not sideways: wind is the blizzard's)
+  #flowSpeedTarget = 1;
   #blizzardUntil = 0;
   #config;
   #active; // flakes drawn and moved; fewer on slow laptops
@@ -45,6 +47,11 @@ export class Snowfall {
     this.#geometry.setDrawRange(0, this.#active);
   }
 
+  /** A Rush streak's flow level, 0 (calm) … 1 (top multiplier): the snow quickens. @param {number} level */
+  setFlow(level) {
+    this.#flowSpeedTarget = 1 + (FLOW.SNOW_SPEED_UP - 1) * level;
+  }
+
   /** @param {number} now  ms timestamp (performance.now()) */
   startBlizzard(now, durationMs = this.#config.BLIZZARD_MS) {
     this.#blizzardUntil = now + durationMs;
@@ -54,11 +61,13 @@ export class Snowfall {
   update(dt, t, now) {
     const target = now < this.#blizzardUntil ? this.#config.BLIZZARD_BOOST : 1;
     this.#boost += (target - this.#boost) * Math.min(1, dt * BOOST_EASE);
+    this.#flowSpeed += (this.#flowSpeedTarget - this.#flowSpeed) * Math.min(1, dt * FLOW.EASE);
+    const fall = dt * this.#boost * this.#flowSpeed;
 
     const p = this.#geometry.attributes.position.array;
     for (let i = 0; i < this.#active; i++) {
       const k = i * 3;
-      p[k + 1] -= this.#speeds[i] * dt * this.#boost;
+      p[k + 1] -= this.#speeds[i] * fall;
       p[k] += (Math.sin(t * 0.8 + i) * 0.3 + this.wind * WIND_DRIFT) * dt;
       if (p[k + 1] < BOX.bottom) {
         p[k + 1] = BOX.top;

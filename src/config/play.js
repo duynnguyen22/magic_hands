@@ -27,6 +27,7 @@ export const GAME = Object.freeze({
   MULTIPLIERS: Object.freeze([Object.freeze([10, 4]), Object.freeze([6, 3]), Object.freeze([3, 2])]),
   HELD_GRACE_S: 1.5,        // a repeat of the item just hit is ignored this long (> GESTURE.REPEAT_MS)
   ITEM_LIFETIME_S: 2,       // 3D items from hits melt after this long
+  FINAL_S: 10,              // the clock pulses and ticks each second this close to the end
 });
 
 /** 🏁 Gesture Race: two players, one shared target, first correct gesture scores. Reuses Rush's targets. */
@@ -46,12 +47,22 @@ export const RACE = Object.freeze({
   BLIZZARD_REST_S: GAME.BLIZZARD_REST_S,
   HELD_GRACE_S: GAME.HELD_GRACE_S,
   ITEM_LIFETIME_S: GAME.ITEM_LIFETIME_S,
+  FINAL_S: GAME.FINAL_S,
+  DOUBLE_S: 15,             // the last seconds of normal time score double: the trailing player can still come back
+  DOUBLE_FACTOR: 2,
+  STREAK_AT: 3,             // every 3rd point in a row by the same player…
+  STREAK_BONUS: 1,          // …earns this much extra
+  SUDDEN_DEATH_MAX_S: 30,   // a tie at time goes to sudden death (next point wins); nobody scoring by then stays a tie
 });
 
-/** 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/20261204000000_leaderboard.sql. */
+/**
+ * 🏆 Gesture Rush leaderboard: Supabase RPCs from supabase/migrations/ (20261204000000_leaderboard.sql, and
+ * 20261210000000_daily.sql for the Daily challenge board).
+ */
 export const LEADERBOARD = Object.freeze({
   SUBMIT_PATH: '/rest/v1/rpc/submit_score',
   TOP_PATH: '/rest/v1/rpc/top_scores',
+  TOP_DAILY_PATH: '/rest/v1/rpc/top_daily_scores',
   TOP_COUNT: 10,     // names shown on the results screen
   MAX_HITS: 120,     // a held gesture fires after ~0.35 s; one hit per 0.5 s for 60 s is beyond any hand
   TIMEOUT_MS: 8000,  // a request still unanswered by then gives up, so the results never say "Loading…" forever

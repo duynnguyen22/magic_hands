@@ -45,6 +45,19 @@ export const MESSAGES = Object.freeze({
   /** @param {string} name the winning player's label */
   raceWin: (name) => `${name} wins 🏆`,
   raceTie: "It's a tie 🤝",
+  raceSuddenDeath: 'Tiebreaker — next point wins! ⚡',
+  raceDoublePoints: 'Final 15 s — double points! ✨',
+  raceSuddenDeathLabel: '⚡ Sudden death',
+  raceDoubleLabel: '2× POINTS',
+  /** @param {number} bonus  streak bonus points */
+  raceStreakPop: (bonus) => `🔥 +${bonus} streak!`,
+  nextLabel: 'Next',
+  /** @param {number} multiplier  the streak multiplier just reached */
+  gameTierUp: (multiplier) => `x${multiplier} combo!`,
+  dailyStart: "📅 Today's daily: everyone gets the same targets",
+  dailyTabAll: '🏆 All-time',
+  dailyTabToday: '📅 Today',
+  dailyEmpty: "Nobody has played today's daily yet — be first!",
   gameMake: 'Make a',
   /** @param {number} step  @param {number} total */
   practiceLabel: (step, total) => `Practice ${step}/${total}: make a`,

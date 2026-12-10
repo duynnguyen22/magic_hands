@@ -1,7 +1,7 @@
 import { EVENTS, MEDIAPIPE, RACE } from '../config.js';
 import { MESSAGES } from './messages.js';
 import { showCameraView } from './cameraView.js';
-import { BONUS_SOUNDS, describeTarget, popItem } from './targetFeedback.js';
+import { BONUS_SOUNDS, describeNext, describeTarget, popItem } from './targetFeedback.js';
 
 /** Without an event log, nothing is counted. */
 const NO_TRACK = () => {};
@@ -41,13 +41,28 @@ export function createRaceHooks(deps) {
       countdown.show(n);
       sfx.play('beep');
     },
-    onTarget({ target }) {
+    onTarget({ target, upcoming }) {
       hud.showTarget(describeTarget(target, deps.catalog));
+      hud.showNext(describeNext(upcoming, deps.catalog));
     },
-    onHit({ player, target, points, at }) {
+    onHit({ player, target, points, streakBonus = 0, streak = 1, at }) {
       hud.popPoints(player, `+${points}`);
-      if (target.kind === 'item') popItem(deps, target.item, at, RACE.ITEM_LIFETIME_S);
-      else sfx.play(BONUS_SOUNDS[target.kind]);
+      if (target.kind === 'item') {
+        popItem(deps, target.item, at, RACE.ITEM_LIFETIME_S, { isSilent: true });
+        sfx.play('streakHit', { streak });
+      } else sfx.play(BONUS_SOUNDS[target.kind]);
+      if (streakBonus > 0) {
+        hud.popPoints(player, MESSAGES.raceStreakPop(streakBonus));
+        sfx.play('tierUp', { multiplier: 2 });
+      }
+    },
+    onFinalSecond(second) {
+      hud.tickClock(second);
+      sfx.play('tick', { second });
+    },
+    onDoublePoints() {
+      toast.show(MESSAGES.raceDoublePoints);
+      sfx.play('tierUp', { multiplier: 3 });
     },
     onWrong({ player }) {
       hud.shake(player);
@@ -76,12 +91,14 @@ function applyPhase(deps, phase, numHands, wasOff) {
   const { hud, toast, countdown, results } = deps;
   const isOff = phase === 'off';
   hud.setActive(!isOff);
-  hud.showBoard(phase === 'countdown' || phase === 'playing');
-  if (phase !== 'playing') hud.hideTarget();
+  const isLive = phase === 'playing' || phase === 'suddenDeath';
+  hud.showBoard(phase === 'countdown' || isLive);
+  if (!isLive) hud.hideTarget();
   if (phase !== 'results') results.hide();
   if (phase !== 'countdown') countdown.hide();
   showCameraView(deps, !isOff);
   if (isOff !== wasOff) setHands(deps.getTracker(), isOff ? numHands.solo : numHands.race);
   if (phase === 'countdown') deps.items.meltAll(); // a clean stage
   if (phase === 'playing') toast.show(MESSAGES.raceGo);
+  if (phase === 'suddenDeath') toast.show(MESSAGES.raceSuddenDeath);
 }

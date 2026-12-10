@@ -160,10 +160,13 @@ test('two keyboard players race to the results', async ({ page, app }) => {
   const keyFor = async () => KEY_FOR_TARGET[(await page.locator('#race-target-emoji-0').textContent()) ?? ''];
   await pressUntilChanged(page, async () => page.keyboard.press(await keyFor()), scoreOf(0), await scoreOf(0)());
   await pressUntilChanged(page, async () => page.keyboard.press(`Shift+${await keyFor()}`), scoreOf(1), await scoreOf(1)());
-  const results = page.locator('#race-results');
+  // 1–1 when the clock runs out, so the race goes to sudden death; the next hit wins it.
+  const divider = page.locator('#race-divider');
   const leftS = raceStart + RACE.ROUND_S + PHASE_SLACK_S - (await gameTime(page));
-  expect(await holdsWithin(page, leftS, () => results.isVisible())).toBe(true);
-  await expect(page.locator('[data-stat="line"]')).toHaveText(/wins|tie/);
+  expect(await holdsWithin(page, leftS, async () => /\bsudden\b/.test((await divider.getAttribute('class')) ?? ''))).toBe(true);
+  const results = page.locator('#race-results');
+  await pressUntilChanged(page, async () => page.keyboard.press(`Shift+${await keyFor()}`), () => results.isVisible(), false);
+  await expect(page.locator('[data-stat="line"]')).toHaveText(/wins/);
   expect(app.rpcs).not.toContain('submit_score');
   await page.keyboard.press('Escape');
   await expect(results).toBeHidden();

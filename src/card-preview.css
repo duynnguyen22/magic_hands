@@ -74,6 +74,8 @@
 }
 .preview-actions button:hover { background: rgba(255, 255, 255, 0.24); }
 .preview-actions #card-download { background: #c1121f; border-color: #ff8a93; }
+.preview-actions #card-strip-download { background: rgba(255, 210, 63, 0.22); border-color: #ffd23f; color: #ffd23f; }
+.preview-actions #card-strip-download:hover { background: rgba(255, 210, 63, 0.34); }
 .preview-note { margin: 0; font-size: 13px; opacity: 0.75; }
 
 /* author display rules above would beat the hidden attribute, so restate it */

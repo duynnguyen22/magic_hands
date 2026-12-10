@@ -1,6 +1,7 @@
 import { CARD } from '../config.js';
 import { CardSession } from './CardSession.js';
 import { CARD_TEMPLATES } from './templates.js';
+import { scareBeats } from './scareBeats.js';
 
 /**
  * @typedef {'off' | 'building' | 'celebrating' | 'scaring' | 'countdown' | 'capturing' | 'preview'} Phase
@@ -10,6 +11,7 @@ import { CARD_TEMPLATES } from './templates.js';
  *   onReject?: (e: { item: string, from: unknown, reason: 'wrong' | 'last' }) => void,
  *   onLunge?: (e: { spot: import('./templates.js').Spot }) => void,
  *   onCrack?: (e: { spot: import('./templates.js').Spot }) => void,
+ *   onSnap?: (e: { index: number }) => void,
  *   onCountdown?: (n: number) => void,
  *   onCapture?: () => void,
  *   onReset?: () => void,
@@ -30,9 +32,7 @@ export class CardMode {
   #session = null;
   #elapsedS = 0; // time spent in the current phase or countdown step
   #count = 0; // countdown number currently shown
-  #hasLunged = false; // the scare's lunge fired this round
-  #hasCracked = false; // the scare's impact (onCrack) fired this round
-  #lungeAtS = 0; // scare time at which the lunge fires (after the snowman lands, on a first scare)
+  #beats = []; // the scare's timeline still to fire (scareBeats): strip snaps, lunge, crack, capture
   #hideMeFlag = false;
   #clockS = 0; // time since construction, advanced only by update(dt)
   /** @type {Map<string, number>} item kind → #clockS when it was last placed on this card */
@@ -162,25 +162,24 @@ export class CardMode {
    */
   #enterFinale(isSnowmanFlying) {
     if (this.#template.finale === 'scare') {
-      this.#hasLunged = this.#hasCracked = false;
-      this.#lungeAtS = this.#timing.SCARE.STILL_S + (isSnowmanFlying ? this.#timing.FLY_S : 0);
+      // The lunge waits for the still beat, after the snowman lands on a first scare.
+      const lungeAtS = this.#timing.SCARE.STILL_S + (isSnowmanFlying ? this.#timing.FLY_S : 0);
+      this.#beats = scareBeats(lungeAtS, this.#timing.SCARE);
       this.#enter('scaring');
     } else this.#enter('celebrating');
   }
 
-  /** Lunge once after the still beat; snap the photo at the reaction. */
+  /** Fires every beat whose time has come, in order: strip snaps, the lunge, the crack, then the photo. */
   #updateScare() {
-    const { LUNGE_S, REACT_S } = this.#timing.SCARE;
-    if (!this.#hasLunged && this.#elapsedS >= this.#lungeAtS) {
-      this.#hasLunged = true;
-      this.#hooks.onLunge?.({ spot: this.#lastSpot() });
-    }
-    if (!this.#hasCracked && this.#elapsedS >= this.#lungeAtS + LUNGE_S) {
-      this.#hasCracked = true; this.#hooks.onCrack?.({ spot: this.#lastSpot() });
-    }
-    if (this.#elapsedS >= this.#lungeAtS + LUNGE_S + REACT_S) {
-      this.#enter('capturing');
-      this.#hooks.onCapture?.();
+    while (this.#phase === 'scaring' && this.#beats.length > 0 && this.#elapsedS >= this.#beats[0].atS) {
+      const beat = this.#beats.shift();
+      if (beat.kind === 'snap') this.#hooks.onSnap?.({ index: beat.index });
+      else if (beat.kind === 'lunge') this.#hooks.onLunge?.({ spot: this.#lastSpot() });
+      else if (beat.kind === 'crack') this.#hooks.onCrack?.({ spot: this.#lastSpot() });
+      else {
+        this.#enter('capturing');
+        this.#hooks.onCapture?.();
+      }
     }
   }
 

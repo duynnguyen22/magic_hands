@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RACE } from '../config.js';
 import { RaceGame } from './RaceGame.js';
 
-const RULES = { ...RACE, ROUND_S: 2, COUNTDOWN_FROM: 1, STEP_S: 0.1, TARGET_LIMIT_S: 0.5, BONUS_CHANCE: 0 };
+const RULES = { ...RACE, ROUND_S: 2, COUNTDOWN_FROM: 1, STEP_S: 0.1, TARGET_LIMIT_S: 0.5, BONUS_CHANCE: 0, DOUBLE_S: 0 };
 const AT = { x: 0.5, y: 0.5 };
-const HOOK_NAMES = ['onPhase', 'onCountdown', 'onTarget', 'onHit', 'onWrong', 'onTimeout', 'onEnd'];
+const HOOK_NAMES = ['onPhase', 'onCountdown', 'onTarget', 'onHit', 'onWrong', 'onTimeout', 'onEnd', 'onFinalSecond', 'onDoublePoints'];
 
 let hooks;
 
@@ -115,22 +115,85 @@ describe('RaceGame', () => {
     expect(again(0)).toBe('ignored');
   });
 
-  it('ends after ROUND_S with both scores and the winner, null on a tie', () => {
-    const tie = makeGame();
-    play(tie);
-    tie.offerAction(spawnFor(tie, 0));
-    tie.offerAction(spawnFor(tie, 1));
-    tie.update(RULES.ROUND_S);
-    expect(tie.phase).toBe('results');
-    expect(hooks.onEnd).toHaveBeenLastCalledWith({ scores: [1, 1], winner: null });
-
+  it('ends after ROUND_S with both scores and the winner', () => {
     const win = makeGame();
     play(win);
     win.offerAction(spawnFor(win, 0));
     win.offerAction(spawnFor(win, 1));
     win.offerAction(spawnFor(win, 1));
     win.update(RULES.ROUND_S);
+    expect(win.phase).toBe('results');
     expect(hooks.onEnd).toHaveBeenLastCalledWith({ scores: [1, 2], winner: 1 });
+  });
+
+  it('a tie at time goes to sudden death: the next point wins', () => {
+    const g = makeGame({ ...RULES, TARGET_LIMIT_S: 100 });
+    play(g);
+    g.offerAction(spawnFor(g, 0));
+    g.offerAction(spawnFor(g, 1));
+    g.update(RULES.ROUND_S);
+    expect(g.phase).toBe('suddenDeath');
+    expect(hooks.onEnd).not.toHaveBeenCalled();
+    expect(g.acceptsActions).toBe(true);
+    expect(g.offerAction(spawnFor(g, 0))).toBe('hit');
+    expect(g.phase).toBe('results');
+    expect(hooks.onEnd).toHaveBeenLastCalledWith({ scores: [2, 1], winner: 0 });
+  });
+
+  it('sudden death keeps rolling targets and ends a tie after SUDDEN_DEATH_MAX_S', () => {
+    const g = makeGame({ ...RULES, SUDDEN_DEATH_MAX_S: 3 });
+    play(g);
+    g.update(RULES.ROUND_S);
+    expect(g.phase).toBe('suddenDeath');
+    g.update(RULES.TARGET_LIMIT_S);
+    expect(hooks.onTimeout).toHaveBeenCalled();
+    g.update(3);
+    expect(g.phase).toBe('results');
+    expect(hooks.onEnd).toHaveBeenLastCalledWith({ scores: [0, 0], winner: null });
+  });
+
+  it('scores double in the finale and announces it once', () => {
+    const g = makeGame({ ...RULES, ROUND_S: 20, DOUBLE_S: 15, TARGET_LIMIT_S: 100 });
+    play(g);
+    g.offerAction(spawnFor(g, 0));
+    expect(g.scores).toEqual([1, 0]);
+    g.update(5.5);
+    expect(hooks.onDoublePoints).toHaveBeenCalledTimes(1);
+    expect(g.isDoublePoints).toBe(true);
+    g.offerAction(spawnFor(g, 1));
+    expect(g.scores).toEqual([1, 2]);
+    g.update(1);
+    expect(hooks.onDoublePoints).toHaveBeenCalledTimes(1);
+  });
+
+  it('every third point in a row by one player earns a streak bonus; the other player breaks it', () => {
+    const g = makeGame({ ...RULES, TARGET_LIMIT_S: 100, ROUND_S: 1000 });
+    play(g);
+    g.offerAction(spawnFor(g, 0));
+    g.offerAction(spawnFor(g, 0));
+    expect(g.streaks).toEqual([2, 0]);
+    g.offerAction(spawnFor(g, 0));
+    expect(g.scores).toEqual([3 + RULES.STREAK_BONUS, 0]);
+    expect(hooks.onHit).toHaveBeenLastCalledWith(expect.objectContaining({ streak: 3, streakBonus: RULES.STREAK_BONUS }));
+    g.offerAction(spawnFor(g, 1));
+    expect(g.streaks).toEqual([0, 1]);
+  });
+
+  it('ticks the last seconds of the clock', () => {
+    const g = makeGame({ ...RULES, ROUND_S: 12, FINAL_S: 10 });
+    play(g);
+    for (let i = 0; i < 12 * 4; i++) g.update(0.25);
+    expect(hooks.onFinalSecond.mock.calls.map(([n]) => n)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  });
+
+  it('previews the next target, which then comes up', () => {
+    const g = makeGame({ ...RULES, TARGET_LIMIT_S: 100, ROUND_S: 1000 });
+    play(g);
+    const next = g.upcoming;
+    expect(next).not.toBe(null);
+    expect(hooks.onTarget).toHaveBeenLastCalledWith(expect.objectContaining({ upcoming: next }));
+    g.offerAction(spawnFor(g, 0));
+    expect(g.target).toBe(next);
   });
 
   it('ignores actions during the countdown and the results; exit turns it off', () => {
@@ -142,6 +205,7 @@ describe('RaceGame', () => {
     expect(g.offerAction(spawn)).toBe('ignored');
     g.update(RULES.STEP_S);
     expect(g.acceptsActions).toBe(true);
+    g.offerAction(spawnFor(g, 0)); // a lead, so time ends the round (no sudden death)
     g.update(RULES.ROUND_S);
     expect(g.offerAction(spawn)).toBe('ignored');
     g.exit();

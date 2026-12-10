@@ -1,7 +1,8 @@
-import { EVENTS } from '../config.js';
+import { EVENTS, FLOW } from '../config.js';
 import { MESSAGES } from './messages.js';
-import { BONUS_SOUNDS, describeTarget, popItem } from './targetFeedback.js';
+import { BONUS_SOUNDS, describeNext, describeTarget, popItem } from './targetFeedback.js';
 import { pick } from '../utils/math.js';
+import { replay } from '../ui/hudHelpers.js';
 import { recordScore } from './bestScore.js';
 import { markPracticed as markPracticedInStorage } from './practiceFlag.js';
 
@@ -9,6 +10,8 @@ import { markPracticed as markPracticedInStorage } from './practiceFlag.js';
 const NO_TRACK = () => {};
 /** Does nothing: the default for an optional hook nobody wired. */
 const NOOP = () => {};
+/** The canvas's shake when a long streak breaks (game-mode.css). */
+const STREAK_SHAKE = 'streak-shake';
 /** Results without challenge links (the default when none are wired). */
 const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
 
@@ -33,11 +36,19 @@ const NO_CHALLENGE = () => ({ link: '', challengeLine: '' });
  *   finished, after the results show (the leaderboard); not awaited, and a rejection is logged
  * @param {() => void} [deps.markPracticed]  remembers the practice is done
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]  funnel events: practice, a finished round
+ * @param {(lostStreak: number) => void} [deps.onStreakBreak]  a streak of at least FLOW.BREAK_MIN_STREAK just broke
+ *   (the backdrop's aurora cuts out)
+ * @param {HTMLElement} [deps.shakeTarget]  the canvas that shakes when such a streak breaks
  * @returns {import('../game/rushTypes.js').RushHooks}
  */
 export function createGameHooks(deps) {
   const { hud, sfx, toast, countdown, results, record = recordScore, describeChallenge = NO_CHALLENGE } = deps;
-  const { track = NO_TRACK, markPracticed = markPracticedInStorage, onRoundEnd = NOOP } = deps;
+  const { track = NO_TRACK, markPracticed = markPracticedInStorage, onRoundEnd = NOOP, onStreakBreak = NOOP } = deps;
+  const breakStreak = (lostStreak) => {
+    if (lostStreak < FLOW.BREAK_MIN_STREAK) return;
+    onStreakBreak(lostStreak);
+    if (deps.shakeTarget) replay(deps.shakeTarget, STREAK_SHAKE, [STREAK_SHAKE]);
+  };
   return {
     onPhase(phase) {
       hud.setActive(phase !== 'off');
@@ -65,22 +76,36 @@ export function createGameHooks(deps) {
       countdown.show(n);
       sfx.play('beep');
     },
-    onTarget({ target }) {
+    onTarget({ target, upcoming }) {
       hud.showTarget(describeTarget(target, deps.catalog));
+      hud.showNext(describeNext(upcoming, deps.catalog));
     },
     onHit(e) {
       hud.popPoints(`+${e.points}`);
-      if (e.target.kind === 'item') popItem(deps, e.target.item, e.at);
-      else sfx.play(BONUS_SOUNDS[e.target.kind]);
+      // An item hit climbs a pentatonic step per hit in a row, so a streak sounds like one.
+      if (e.target.kind === 'item') {
+        popItem(deps, e.target.item, e.at, undefined, { isSilent: true });
+        sfx.play('streakHit', { streak: e.streak });
+      } else sfx.play(BONUS_SOUNDS[e.target.kind]);
+      if (e.isTierUp) {
+        hud.tierUp(MESSAGES.gameTierUp(e.multiplier));
+        sfx.play('tierUp', { multiplier: e.multiplier });
+      }
     },
-    onWrong() {
+    onWrong({ lostStreak = 0 }) {
       hud.shake();
       toast.show(pick(MESSAGES.gameWrong));
       sfx.play('boop');
+      breakStreak(lostStreak);
     },
-    onTimeout({ target }) {
+    onTimeout({ target, lostStreak = 0 }) {
       hud.shake();
       if (!target.isBonus) toast.show(pick(MESSAGES.gameTimeout));
+      breakStreak(lostStreak);
+    },
+    onFinalSecond(second) {
+      hud.tickClock(second);
+      sfx.play('tick', { second });
     },
     onEnd(stats) {
       const { best, isNewBest } = record(stats.score);

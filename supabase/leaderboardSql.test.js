@@ -4,10 +4,8 @@ import { LEADERBOARD, PLAYER_NAMES } from '../src/config.js';
 import { PRESET_NAME_PATTERN } from '../src/app/playerName.js';
 import { scoreBounds } from '../src/game/maxScore.js';
 
-const SQL_PATH = new URL('./migrations/20261204000000_leaderboard.sql', import.meta.url);
-
-/** The migration text; read per test so a missing file fails the test, not the collection. */
-const readSql = () => readFileSync(SQL_PATH, 'utf8');
+/** Every migration that defines submit_score: each copy must match the JS rules. */
+const MIGRATIONS = ['20261204000000_leaderboard.sql', '20261210000000_daily.sql'];
 
 /** Words of `name constant text[] := array['A', 'B'];` in order. */
 function sqlWords(sql, name) {
@@ -23,7 +21,10 @@ function sqlInteger(sql, name) {
   return Number(match[1]);
 }
 
-describe('leaderboard migration stays in sync with the JS config', () => {
+describe.each(MIGRATIONS)('leaderboard migration %s stays in sync with the JS config', (file) => {
+  /** The migration text; read per test so a missing file fails the test, not the collection. */
+  const readSql = () => readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
+
   it('has the same adjectives and nouns, in order', () => {
     const sql = readSql();
     expect(sqlWords(sql, 'adjectives')).toEqual([...PLAYER_NAMES.ADJECTIVES]);

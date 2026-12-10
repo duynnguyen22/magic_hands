@@ -56,7 +56,7 @@
       <li><span>👋</span> Wipe palm <b>❄️ Blizzard</b></li>
       <li><span>🫶</span> Hand heart <b>💖 Love</b></li>
     </ul>
-    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · G game · V race (Shift+key = right player) · Esc leave</p>
+    <p class="hint">Keys: 1–6 spawn · 7 hearts · 0 melt · B blizzard · M mute<br />C card · H hide me · G game · D daily challenge · V race (Shift+key = right player) · Esc leave</p>
   </aside>
 
   <!-- Card Mode buttons, top-right -->
@@ -87,6 +87,7 @@
       <input id="card-name" type="text" maxlength="30" placeholder="Your name (optional)" aria-label="Your name" />
       <div class="preview-actions">
         <button id="card-download">Download 💾</button>
+        <button id="card-strip-download" hidden>Download strip 🎞️</button>
         <button id="card-retake">Retake 📸</button>
         <button id="card-new">New card 🎴</button>
       </div>
@@ -121,6 +122,10 @@
       </div>
       <section id="game-board" data-stat="lbSection" hidden>
         <h3 data-stat="lbTitle"></h3>
+        <div class="board-tabs" data-stat="lbTabs" role="tablist" hidden>
+          <button type="button" role="tab" data-tab="all" aria-selected="true"></button>
+          <button type="button" role="tab" data-tab="daily" aria-selected="false"></button>
+        </div>
         <div class="board-name">
           <span data-stat="lbName"></span>
           <button type="button" data-stat="lbReroll" class="board-reroll"></button>
@@ -143,6 +148,7 @@
         <button id="game-copy" data-stat="copyLink" type="button">🔗 Challenge a friend</button>
       </div>
       <button id="game-again" data-stat="playAgain">🔁 Play again</button>
+      <button id="game-daily" data-stat="playDaily">📅 Today's daily</button>
       <button id="game-back" data-stat="back" class="ghost">Back to free play</button>
     </div>
   </div>
@@ -165,6 +171,7 @@
       <button id="start-btn">✨ Start the magic</button>
       <button id="start-card-btn">🎴 Make a card</button>
       <button id="start-game-btn">🎯 Gesture Rush</button>
+      <button id="start-daily-btn">📅 Daily challenge</button>
       <button id="start-race-btn">👥 Play together</button>
       <button id="kbd-btn" class="ghost">No camera? Use the keyboard</button>
       <p id="status"></p>

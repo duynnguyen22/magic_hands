@@ -3,14 +3,16 @@ import { clamp } from '../utils/math.js';
 import { randomSeed, seededRng } from '../utils/seededRng.js';
 import { multiplierFor, pointsFor, timeLimitS } from './rushScoring.js';
 import { RushPractice } from './RushPractice.js';
-import { matchesTarget, pickTarget } from './rushTargets.js';
+import { matchesTarget } from './rushTargets.js';
+import { TargetQueue } from './TargetQueue.js';
+import { finalSecondCrossed } from './finalSeconds.js';
 
 /** @typedef {import('./rushTypes.js').RushPhase} RushPhase  @typedef {import('./rushTypes.js').RushTarget} RushTarget */
 
 /** Gesture Rush phase machine: practise (first round), count down, play a timed round, show results. Pure. */
 export class RushGame {
   #hooks; #rules; #makeRng; #newSeed; #practice;
-  #rng = null;     // this round's rng, from its seed
+  #queue = null;   // this round's targets, drawn from its seed's rng
   #seed = null;
   #phase = 'off';
   #clockS = 0;     // time since construction, advanced only by update(dt)
@@ -18,9 +20,7 @@ export class RushGame {
   #count = 0;
   #roundS = 0;     // time into the round
   #target = null;
-  #limitS = 0;
-  #targetAgeS = 0;
-  #lastBonusS = -Infinity;
+  #limitS = 0; #targetAgeS = 0;
   #lastBlizzardS = -Infinity; // round time of the last blizzard offered, hit or not
   #lastHit = { item: null, atS: -Infinity }; // for the held-pose grace
   #score = 0; #hits = 0; #streak = 0; #bestStreak = 0;
@@ -45,6 +45,7 @@ export class RushGame {
   get acceptsActions() { return this.#phase === 'playing' || this.#phase === 'practice'; }
   /** @returns {RushTarget | null} */
   get target() { return this.#target; }
+  /** @returns {RushTarget | null} the target after this one (the HUD's "Next" preview) */ get upcoming() { return this.isPlaying ? this.#queue.upcoming : null; }
   get score() { return this.#score; }
   /** The seed of the current (or last) round: the same seed asks for the same targets. */
   get seed() { return this.#seed; }
@@ -65,10 +66,10 @@ export class RushGame {
    */
   start(seed = this.#newSeed(), { practice = false } = {}) {
     this.#round += 1; this.#seed = seed >>> 0;
-    this.#rng = this.#makeRng(this.#seed);
+    this.#queue = new TargetQueue(this.#makeRng(this.#seed), this.#rules);
     this.#score = 0; this.#hits = 0; this.#streak = 0; this.#bestStreak = 0;
     this.#roundS = 0; this.#target = null; this.#limitS = 0;
-    this.#lastBonusS = -Infinity; this.#lastBlizzardS = -Infinity;
+    this.#lastBlizzardS = -Infinity;
     this.#lastHit = { item: null, atS: -Infinity };
     this.#practice.stop();
     if (!practice || this.#rules.PRACTICE_ITEMS.length === 0) return this.#startCountdown();
@@ -100,8 +101,9 @@ export class RushGame {
     if (action.type === 'blizzard') this.#lastBlizzardS = this.#roundS;
     if (matchesTarget(this.#target, action)) return this.#hit(action);
     if (action.type !== 'spawn' || this.#target.isBonus || this.#isHeldRepeat(action.item)) return 'ignored';
+    const lostStreak = this.#streak;
     this.#streak = 0;
-    this.#hooks.onWrong?.({ item: action.item, target: this.#target, at: action.at });
+    this.#hooks.onWrong?.({ item: action.item, target: this.#target, at: action.at, lostStreak });
     return 'wrong';
   }
 
@@ -124,15 +126,19 @@ export class RushGame {
   }
 
   #stepRound(dt) {
+    const leftBeforeS = this.timeLeftS;
     this.#roundS += dt;
     this.#targetAgeS += dt;
+    const second = finalSecondCrossed(leftBeforeS, this.timeLeftS, this.#rules.FINAL_S);
+    if (second !== null) this.#hooks.onFinalSecond?.(second);
     if (this.#roundS >= this.#rules.ROUND_S) {
       this.#enter('results');
       this.#hooks.onEnd?.({ score: this.#score, hits: this.#hits, bestStreak: this.#bestStreak, seed: this.#seed });
     } else if (this.#targetAgeS >= this.#limitS) {
       // A missed bonus only loses the chance: bonus moves are hard, don't punish trying.
-      if (!this.#target.isBonus) this.#streak = 0;
-      this.#hooks.onTimeout?.({ target: this.#target });
+      const lostStreak = this.#target.isBonus ? 0 : this.#streak;
+      this.#streak -= lostStreak;
+      this.#hooks.onTimeout?.({ target: this.#target, lostStreak });
       this.#nextTarget();
     }
   }
@@ -159,6 +165,7 @@ export class RushGame {
     if (target.item) this.#lastHit = { item: target.item, atS: this.#clockS };
     this.#hooks.onHit?.({
       target, points, score: this.#score, streak: this.#streak, multiplier: this.multiplier, at: action.at,
+      isTierUp: this.multiplier > multiplierFor(this.#streak - 1, this.#rules),
     });
     this.#nextTarget();
     return 'hit';
@@ -172,18 +179,11 @@ export class RushGame {
   }
 
   #nextTarget() {
-    const target = pickTarget(
-      {
-        previous: this.#target, elapsedS: this.#roundS, lastBonusS: this.#lastBonusS,
-        lastBlizzardS: this.#lastBlizzardS, rng: this.#rng,
-      },
-      this.#rules,
-    );
-    if (target.isBonus) this.#lastBonusS = this.#roundS;
+    const target = this.#queue.next({ current: this.#target, elapsedS: this.#roundS, lastBlizzardS: this.#lastBlizzardS });
     this.#target = target;
     this.#limitS = timeLimitS(this.#streak, target.isBonus, this.#rules);
     this.#targetAgeS = 0;
-    this.#hooks.onTarget?.({ target, limitS: this.#limitS });
+    this.#hooks.onTarget?.({ target, upcoming: this.#queue.upcoming, limitS: this.#limitS });
   }
 
   #enter(phase) {

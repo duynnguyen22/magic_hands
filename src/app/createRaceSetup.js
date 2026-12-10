@@ -19,7 +19,10 @@ export function createRaceSetup({ els, dispatch, hooks }) {
   const interpreters = [new GestureInterpreter(), new GestureInterpreter()];
   const raceHud = new RaceHud({
     body: els.body, button: els.button, board: els.board,
-    labels: { play: MESSAGES.playRaceButton, exit: MESSAGES.exitRaceButton, players: MESSAGES.racePlayers },
+    labels: {
+      play: MESSAGES.playRaceButton, exit: MESSAGES.exitRaceButton, players: MESSAGES.racePlayers, next: MESSAGES.nextLabel,
+      double: MESSAGES.raceDoubleLabel, suddenDeath: MESSAGES.raceSuddenDeathLabel,
+    },
   });
   const raceResults = new RaceResults(els.results);
   const race = new RaceGame({ hooks: createRaceHooks({ ...hooks, hud: raceHud, results: raceResults }) });

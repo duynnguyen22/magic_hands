@@ -9,7 +9,7 @@ let calls;
 let g;
 
 function recordingHooks() {
-  calls = { onPhase: [], onCountdown: [], onTarget: [], onHit: [], onWrong: [], onTimeout: [], onEnd: [] };
+  calls = { onPhase: [], onCountdown: [], onTarget: [], onHit: [], onWrong: [], onTimeout: [], onEnd: [], onFinalSecond: [] };
   return Object.fromEntries(Object.keys(calls).map((k) => [k, (arg) => calls[k].push(arg)]));
 }
 
@@ -180,7 +180,8 @@ describe('RushGame blizzard bonus after a stray blizzard', () => {
     play(g);
     expect(g.offerAction({ type: 'blizzard', at: AT })).toBe('ignored'); // stray wipe, cooldown starts
     g.update(2.5);
-    hitCurrent(g);
+    hitCurrent(g); // the target previewed at 0 s (before any bonus was due) comes up
+    hitCurrent(g); // the one drawn at 2.5 s: a bonus, and not the blizzard the cooldown blocks
     expect(g.target).toMatchObject({ kind: 'hearts', isBonus: true });
   });
 });
@@ -290,5 +291,44 @@ describe('RushGame: practice before the first round', () => {
     p.start(7);
     expect(p.phase).toBe('countdown');
     expect(practice.onPractice).toEqual([]);
+  });
+});
+
+describe('RushGame feel: preview, tiers, lost streaks, final seconds', () => {
+  const LONG_RULES = { ...RULES, ROUND_S: 60, LIMIT_START_S: 20, LIMIT_MIN_S: 20 };
+
+  beforeEach(() => {
+    g = new RushGame({ hooks: recordingHooks(), rules: LONG_RULES, makeRng: () => () => 0.5 });
+    play(g);
+  });
+
+  it('previews the next target, which then comes up', () => {
+    const next = g.upcoming;
+    expect(next).not.toBe(null);
+    expect(calls.onTarget.at(-1).upcoming).toBe(next);
+    hitCurrent(g);
+    expect(g.target).toBe(next);
+  });
+
+  it('flags the hit that reaches a new multiplier', () => {
+    for (let i = 0; i < 6; i++) hitCurrent(g);
+    expect(calls.onHit.map((e) => e.isTierUp)).toEqual([false, false, true, false, false, true]);
+  });
+
+  it('reports the streak a wrong gesture breaks', () => {
+    hitCurrent(g); hitCurrent(g);
+    g.offerAction(spawn(otherItem(g)));
+    expect(calls.onWrong[0].lostStreak).toBe(2);
+  });
+
+  it('reports the streak a timeout breaks', () => {
+    hitCurrent(g);
+    g.update(20);
+    expect(calls.onTimeout[0].lostStreak).toBe(1);
+  });
+
+  it('ticks the last seconds of the round', () => {
+    for (let i = 0; i < 60 * 4; i++) g.update(0.25);
+    expect(calls.onFinalSecond).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   });
 });

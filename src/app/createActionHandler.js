@@ -1,5 +1,6 @@
 import { MESSAGES } from './messages.js';
 import { pick } from '../utils/math.js';
+import { gameHandlers } from './gameHandlers.js';
 
 const HEART_SPARKLE = 0xff5c9a;
 
@@ -156,26 +157,6 @@ function cardHandlers({ card, game, race, decor, items, toast, openPicker, close
   };
 }
 
-/** Starting and leaving a Gesture Rush round. */
-function gameHandlers({ card, game, race, decor, closePicker, challengeSeed = () => undefined, needsPractice = () => false }) {
-  return {
-    gameStart({ seed }) {
-      if (card.phase !== 'off') return; // one mode at a time
-      if (race.isActive) return; // one mode at a time
-      if (game.isActive && game.phase !== 'results') return; // a stray G must not restart a round
-      closePicker();
-      decor.reset();
-      // A challenge replays its seed; none means a fresh round. A browser's first round starts with practice.
-      game.start(seed ?? challengeSeed(), { practice: needsPractice() });
-    },
-    gameSkipPractice() {
-      game.skipPractice();
-    },
-    gameExit() {
-      game.exit();
-    },
-  };
-}
 
 /** Starting and leaving a two-player Gesture Race. */
 function raceHandlers({ card, game, race, decor, closePicker }) {

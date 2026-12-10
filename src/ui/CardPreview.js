@@ -7,7 +7,7 @@ export class CardPreview {
 
   /**
    * @param {{ root: HTMLElement, image: HTMLImageElement, nameInput: HTMLInputElement,
-   *   download: HTMLButtonElement,
+   *   download: HTMLButtonElement, downloadStrip?: HTMLButtonElement,
    *   retake: HTMLButtonElement, newCard: HTMLButtonElement }} els
    */
   constructor(els) {
@@ -39,9 +39,19 @@ export class CardPreview {
     this.#els.image.removeAttribute('src');
   }
 
+  /** Shows or hides the photobooth strip download button. @param {boolean} isAvailable */
+  setStripAvailable(isAvailable) {
+    if (this.#els.downloadStrip) this.#els.downloadStrip.hidden = !isAvailable;
+  }
+
   /** @param {() => void} fn */
   onDownload(fn) {
     this.#els.download.addEventListener('click', fn);
+  }
+
+  /** @param {() => void} fn */
+  onDownloadStrip(fn) {
+    this.#els.downloadStrip?.addEventListener('click', fn);
   }
 
   /** @param {() => void} fn */

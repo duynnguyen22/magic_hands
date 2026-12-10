@@ -15,7 +15,7 @@ function setup({ tracker } = {}) {
     countdown: { show: vi.fn(), hide: vi.fn() },
     hud: {
       setActive: vi.fn(), showBoard: vi.fn(), showTarget: vi.fn(), hideTarget: vi.fn(),
-      popPoints: vi.fn(), shake: vi.fn(),
+      popPoints: vi.fn(), shake: vi.fn(), showNext: vi.fn(), tickClock: vi.fn(),
     },
     results: { show: vi.fn(), hide: vi.fn() },
     backdrop: { visible: true }, bgVideo: { hidden: true, srcObject: null, paused: false },
@@ -62,7 +62,7 @@ describe('createRaceHooks', () => {
     hooks.onHit({ player: 1, target: TREE, points: 100, at: { x: 0.2, y: 0.3 } });
     expect(deps.hud.popPoints).toHaveBeenCalledWith(1, '+100');
     expect(deps.items.spawn).toHaveBeenCalledTimes(1);
-    expect(deps.sfx.play).toHaveBeenCalledWith('spawn');
+    expect(deps.sfx.play).toHaveBeenCalledWith('streakHit', { streak: 1 });
   });
 
   it('a wrong gesture shakes only that half', () => {
@@ -80,5 +80,30 @@ describe('createRaceHooks', () => {
     hooks.onEnd({ scores: [200, 200], winner: null });
     expect(deps.results.show).toHaveBeenLastCalledWith({ scores: [200, 200], line: MESSAGES.raceTie });
     expect(deps.track).toHaveBeenCalledWith(EVENTS.RACE_FINISHED, { scores: [100, 300] });
+  });
+
+  it('sudden death keeps the board up and announces the tiebreak', () => {
+    const { deps, hooks } = setup();
+    hooks.onPhase('countdown');
+    hooks.onPhase('suddenDeath');
+    expect(deps.hud.showBoard).toHaveBeenLastCalledWith(true);
+    expect(deps.hud.hideTarget).toHaveBeenCalledTimes(1); // only for the countdown
+    expect(deps.toast.show).toHaveBeenLastCalledWith(MESSAGES.raceSuddenDeath);
+  });
+
+  it('announces double points and pops a streak bonus on the scorer\'s half', () => {
+    const { deps, hooks } = setup();
+    hooks.onDoublePoints();
+    expect(deps.toast.show).toHaveBeenCalledWith(MESSAGES.raceDoublePoints);
+    hooks.onHit({ player: 1, target: TREE, points: 2, streakBonus: 1, streak: 3, scores: [0, 2] });
+    expect(deps.hud.popPoints).toHaveBeenCalledWith(1, MESSAGES.raceStreakPop(1));
+  });
+
+  it('previews the next target and ticks the final seconds', () => {
+    const { deps, hooks } = setup();
+    hooks.onTarget({ target: TREE, upcoming: TREE });
+    expect(deps.hud.showNext).toHaveBeenCalledWith({ emoji: '🎄', gesture: expect.any(String), isBonus: false });
+    hooks.onFinalSecond(2);
+    expect(deps.hud.tickClock).toHaveBeenCalledWith(2);
   });
 });

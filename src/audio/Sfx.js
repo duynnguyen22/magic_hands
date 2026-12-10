@@ -19,16 +19,48 @@ const CRACK_NOISE_PEAK = 0.35; // crack burst peak volume
 const CRACK_PING_HZ = 2400; // the falling ping's starting pitch (Hz)
 const CRACK_PING_SLIDE = 0.5; // pitch drop ratio over the ping
 const CRACK_PING_GAIN = 0.1; // ping volume
+const STREAK_ROOT_HZ = 523.25; // C5: a streak's first hit; each hit in a row climbs one pentatonic step
+const PENTATONIC = [0, 2, 4, 7, 9]; // major pentatonic, semitones above the octave's root
+const STREAK_TOP_STEP = 10; // two octaves up, then the climb holds
+const SEMITONES = 12;
+const TIER_ROOT_HZ = 392; // G4: the multiplier fanfare starts here and rises a fourth per tier
+const TIER_STEP = 4 / 3;
+const TICK_HZ = 1320; // final-seconds tick
+const TICK_LAST_HZ = 1760; // the last 3 seconds tick higher
+const TICK_LAST_FROM = 3;
+
+/** Frequency of the `step`-th note up the major pentatonic from `root` (Hz). */
+const pentatonic = (root, step) => {
+  const octave = Math.floor(step / PENTATONIC.length);
+  return root * 2 ** ((octave * SEMITONES + PENTATONIC[step % PENTATONIC.length]) / SEMITONES);
+};
 
 /**
  * Named sounds, built from the synth primitives below. To add a sound, add a
  * recipe; Sfx itself doesn't change.
- * @type {Readonly<Record<string, (synth: Sfx) => void>>}
+ * @type {Readonly<Record<string, (synth: Sfx, params?: any) => void>>}
  */
 const RECIPES = Object.freeze({
   spawn: (synth) => {
     const root = pick(ROOT_NOTES);
     synth.arpeggio([root, root * 1.25, root * 1.5, root * 2], { wave: 'triangle', step: 0.06, gain: 0.14 });
+  },
+  /** A hit in a streak: the same sparkle, pitched one pentatonic step higher per hit in a row. */
+  streakHit: (synth, { streak = 1 } = {}) => {
+    const root = pentatonic(STREAK_ROOT_HZ, Math.min(Math.max(streak - 1, 0), STREAK_TOP_STEP));
+    synth.arpeggio([root, root * 1.25, root * 1.5, root * 2], { wave: 'triangle', step: 0.05, gain: 0.14 });
+  },
+  /** A new streak multiplier: a rising major-triad fanfare, higher for each tier. */
+  tierUp: (synth, { multiplier = 2 } = {}) => {
+    const root = TIER_ROOT_HZ * TIER_STEP ** (multiplier - 2);
+    const chord = [root, root * 1.25, root * 1.5, root * 2, root * 2.5, root * 3];
+    synth.arpeggio(chord, { wave: 'square', step: 0.07, gain: 0.05, length: 0.35 });
+    synth.arpeggio(chord, { wave: 'triangle', step: 0.07, gain: 0.12, length: 0.6 });
+  },
+  /** One of the round's final seconds ticking away; the last few tick higher. */
+  tick: (synth, { second = 10 } = {}) => {
+    const hz = second <= TICK_LAST_FROM ? TICK_LAST_HZ : TICK_HZ;
+    synth.arpeggio([hz], { wave: 'square', step: 0, gain: 0.05, length: 0.08 });
   },
   love: (synth) =>
     synth.arpeggio([659.25, 783.99, 987.77, 1318.5, 987.77, 1318.5], { wave: 'sine', step: 0.11, gain: 0.14 }),
@@ -73,10 +105,14 @@ export class Sfx {
     return this.#muted;
   }
 
-  /** @param {keyof typeof RECIPES} name */
-  play(name) {
+  /**
+   * @param {keyof typeof RECIPES} name
+   * @param {object} [params]  for recipes that vary: `{ streak }` (streakHit), `{ multiplier }` (tierUp),
+   *   `{ second }` (tick)
+   */
+  play(name, params) {
     if (!this.#ctx || this.#muted) return;
-    RECIPES[name]?.(this);
+    RECIPES[name]?.(this, params);
   }
 
   /* ---- synth primitives, used by RECIPES ---- */

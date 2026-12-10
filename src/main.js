@@ -83,7 +83,7 @@ const overlay = new HandOverlay(dom.overlay, dom.video);
 const interpreter = new GestureInterpreter();
 const startScreen = new StartScreen({
   root: $('start'), startButton: $('start-btn'), cardButton: $('start-card-btn'),
-  gameButton: $('start-game-btn'), raceButton: $('start-race-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
+  gameButton: $('start-game-btn'), dailyButton: $('start-daily-btn'), raceButton: $('start-race-btn'), keyboardButton: $('kbd-btn'), status: $('status'), challenge: $('start-challenge'),
 });
 
 /* ---------- Card Mode ---------- */
@@ -92,7 +92,7 @@ const { card, cardFlow, picker } = createCardSetup({
   els: {
     body: document.body, overlay: $('card-overlay'), frameCanvas: $('card-frame'), hint: $('card-hint'),
     picker: $('layout-picker'), pickerCancel: $('layout-cancel'), preview: $('card-preview'), previewImage: $('card-preview-image'),
-    nameInput: $('card-name'), download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
+    nameInput: $('card-name'), download: $('card-download'), downloadStrip: $('card-strip-download'), retake: $('card-retake'), newCard: $('card-new'),
     cardButton: $('card-btn'), hideMeButton: $('hideme-btn'),
   },
   dispatch: (action) => dispatch(action), // built below
@@ -111,7 +111,7 @@ const demoFlow = createDemoFlow({ demo: new AttractDemo(), dispatch: (action) =>
 /* ---------- Gesture Rush ---------- */
 const gameHud = new GameHud({
   body: document.body, button: $('game-btn'), board: $('game-hud'),
-  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton, skip: MESSAGES.skipPracticeButton },
+  labels: { play: MESSAGES.playGameButton, exit: MESSAGES.exitGameButton, skip: MESSAGES.skipPracticeButton, next: MESSAGES.nextLabel },
 });
 const results = new GameResults($('game-results'), MESSAGES); // reads only its leaderboard and rating texts
 results.setName(playerName.get());
@@ -128,7 +128,7 @@ const challengeFlow = createChallengeFlow({
 const game = new RushGame({
   hooks: createGameHooks({
     stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, hud: gameHud, results,
-    describeChallenge: challengeFlow.describe, track: events.track,
+    describeChallenge: challengeFlow.describe, track: events.track, shakeTarget: dom.canvas, onStreakBreak: () => ambientFlow.breakFlow(),
     onRoundEnd: (stats) => { ratingFlow.onRoundEnd(); return leaderboardFlow.onRoundEnd(stats); },
   }),
 });
@@ -147,7 +147,7 @@ const decorFlow = createDecorFlow({
   // no next-spot hint over the self-building yard either
   isFreePlay: () => card.phase === 'off' && !game.isActive && !race.isActive && !demoFlow.isRunning,
 });
-const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), card, game, race });
+const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), snow, card, game, race });
 
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
@@ -156,6 +156,7 @@ const dispatch = createActionHandler({
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
+results.onPlayDaily(() => dispatch({ type: 'gameDaily' }));
 gameHud.onSkip(() => dispatch({ type: 'gameSkipPractice' }));
 results.onBack(() => dispatch({ type: 'gameExit' }));
 window.addEventListener('resize', () => cardFlow.resize());

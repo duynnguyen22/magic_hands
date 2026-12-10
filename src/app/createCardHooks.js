@@ -34,6 +34,7 @@ const CONFETTI_X = Object.freeze([0.1, 0.9]);
  * @param {HTMLVideoElement} deps.bgVideo  full-screen mirrored camera
  * @param {HTMLElement} deps.shakeTarget  the canvas that shakes at the scare
  * @param {() => void} deps.requestCapture  take the photo after the next render
+ * @param {(index: number) => void} [deps.requestSnap]  take a photobooth-strip frame after the next render
  * @param {() => import('../card/CardMode.js').CardMode} deps.getCard  lazy: CardMode is built with these hooks
  * @returns {import('../card/CardMode.js').CardHooks}
  */
@@ -72,6 +73,7 @@ export function createCardHooks(deps) {
       sfx.play('beep');
     },
     onCapture: deps.requestCapture,
+    onSnap: ({ index }) => deps.requestSnap?.(index),
   };
 }
 

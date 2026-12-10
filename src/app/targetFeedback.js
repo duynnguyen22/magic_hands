@@ -24,15 +24,28 @@ export function describeTarget(target, catalog) {
 }
 
 /**
+ * The "Next" preview pill: the upcoming target's emoji and gesture, or null when there is none.
+ * @param {import('../game/rushTargets.js').RushTarget | null | undefined} upcoming
+ * @param {typeof import('../items/catalog.js').ITEM_CATALOG} catalog
+ * @returns {{ emoji: string, gesture: string, isBonus: boolean } | null}
+ */
+export function describeNext(upcoming, catalog) {
+  if (!upcoming) return null;
+  const { emoji, gesture, isBonus } = describeTarget(upcoming, catalog);
+  return { emoji, gesture, isBonus };
+}
+
+/**
  * The real 3D item pops at the hand with sparkles, then melts quickly to keep the stage clear.
  * @param {object} deps  stage, items, catalog, bursts, sfx
  * @param {string} item  catalog key
  * @param {import('../types.js').NormPoint | undefined} at  where the hand was; nothing pops without it
  * @param {number} [lifetimeS]  seconds before the item melts
+ * @param {{ isSilent?: boolean }} [opts]  isSilent: the caller plays its own hit sound
  */
-export function popItem({ stage, items, catalog, bursts, sfx }, item, at, lifetimeS = GAME.ITEM_LIFETIME_S) {
+export function popItem({ stage, items, catalog, bursts, sfx }, item, at, lifetimeS = GAME.ITEM_LIFETIME_S, { isSilent = false } = {}) {
   if (!at) return;
   const obj = items.spawn(item, stage.toWorld(at), { lifetimeS });
   bursts.spawn(obj.position, catalog[item].color);
-  sfx.play('spawn');
+  if (!isSilent) sfx.play('spawn');
 }
