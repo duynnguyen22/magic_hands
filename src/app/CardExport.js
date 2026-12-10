@@ -1,5 +1,6 @@
 import { MESSAGES } from './messages.js';
 import { frameCard } from '../card/composeCard.js';
+import { photoCrack } from '../card/crackPattern.js';
 import { sanitizeName, saveName } from '../card/cardText.js';
 import { downloadBlob } from '../share/downloadBlob.js';
 
@@ -94,7 +95,8 @@ export class CardExport {
 
   /** Paints frame, title, name and date over the photo and starts encoding the PNG. */
   #letter() {
-    this.#final = frameCard(this.#photo, this.#getTemplate(), { name: this.#name, date: this.#date });
+    const template = this.#getTemplate();
+    this.#final = frameCard(this.#photo, template, { name: this.#name, date: this.#date, crack: photoCrack(template) });
     this.#png = toPngBlob(this.#final);
     this.#png.catch(() => {}); // reported by #save when a button actually needs it
   }

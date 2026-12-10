@@ -1,4 +1,6 @@
 import { FRAME_PAINTERS } from './framePainters.js';
+import { crackPattern } from './crackPattern.js';
+import { paintCrack } from './paintCrack.js';
 
 /**
  * Card decoration painter shared by the live overlay and the PNG export.
@@ -22,17 +24,20 @@ const TEXT_SHADOW = 'rgba(0, 0, 0, 0.5)';
  * @param {number} w canvas px
  * @param {number} h canvas px
  * @param {import('./templates.js').CardTemplate} template
- * @param {{ title?: string, name?: string, date?: string, showTitle?: boolean, titleOffset?: number }} [text]
+ * @param {{ title?: string, name?: string, date?: string, showTitle?: boolean, titleOffset?: number,
+ *   crack?: import('./crackPattern.js').CrackState | null }} [text]
  *   `titleOffset` moves the title down by this fraction of h (negative = up), for the live drop-in;
- *   the export leaves it at 0, the title's resting place
+ *   the export leaves it at 0, the title's resting place.
+ *   `crack` (a Surprise! card after the impact) paints the crack over the frame band, under title and ribbon
  */
 export function paintCardFrame(ctx, w, h, template, {
-  title = template.title, name = '', date = '', showTitle = false, titleOffset = 0,
+  title = template.title, name = '', date = '', showTitle = false, titleOffset = 0, crack = null,
 } = {}) {
   const paintBand = FRAME_PAINTERS[template.frame];
   if (!paintBand) throw new Error(`Unknown card frame style: ${template.frame}`);
   if (showTitle) paintScrim(ctx, w, h);
   paintBand(ctx, w, h, template.palette);
+  if (crack) paintCrack(ctx, w, h, crackPattern(), crack);
   if (showTitle && title) paintTitle(ctx, w, h, title, template.palette, titleOffset);
   const ribbon = [name, date].filter(Boolean).join('  ·  ');
   if (ribbon) paintRibbon(ctx, w, h, ribbon, template.palette);
