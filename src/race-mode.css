@@ -40,7 +40,7 @@ body.game-mode #race-btn { display: none; }
   gap: 14px;
   padding: 16px 20px;
 }
-/* The name and score sit in each half's outer top corner; the target card stays centred */
+/* The name and score sit in each half's outer bottom corner; the target card stays centred */
 .race-name, .race-score {
   align-self: flex-start;
   font-weight: 700;
@@ -48,8 +48,14 @@ body.game-mode #race-btn { display: none; }
 }
 .race-half[data-player="1"] .race-name,
 .race-half[data-player="1"] .race-score { align-self: flex-end; }
-.race-name { font-size: clamp(16px, 2vw, 24px); opacity: 0.85; }
+.race-name {
+  order: 1;
+  margin-top: auto;
+  font-size: clamp(16px, 2vw, 24px);
+  opacity: 0.85;
+}
 .race-score {
+  order: 2;
   margin-top: -10px;
   font-size: clamp(48px, 7vw, 88px);
   line-height: 1;
@@ -86,6 +92,8 @@ body.game-mode #race-btn { display: none; }
 /* Target cards: the Rush card's look, one per half */
 .race-target {
   position: relative;
+  /* Clear the camera thumbnail and its label: #cam-wrap (style.css) is clamp(180px, 24vw, 320px) wide at 16:9 */
+  margin-top: calc(clamp(101px, 13.5vw, 180px) + 50px);
   min-width: 180px;
   padding: 14px 26px 18px;
   border-radius: 22px;
