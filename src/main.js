@@ -18,7 +18,7 @@ import { HandTracker } from './gestures/HandTracker.js';
 import { GestureInterpreter } from './gestures/GestureInterpreter.js';
 import { startCamera } from './input/camera.js';
 import { bindKeyboard } from './input/keyboard.js';
-import { Toast, StartScreen, HandOverlay, Countdown, GameHud, GameResults, PhoneGate, SpotHint, CoachHint } from './ui/index.js';
+import { Toast, StartScreen, HandOverlay, Countdown, GameHud, GameResults, PhoneGate, SpotHint, CoachHint, Tour } from './ui/index.js';
 import { Sfx } from './audio/Sfx.js';
 import { RushGame } from './game/RushGame.js';
 import { readChallenge } from './game/challenge.js';
@@ -48,6 +48,7 @@ import { createKeyRoundTracker } from './app/createKeyRoundTracker.js';
 import { createPlayerNameStore } from './app/playerName.js';
 import { createFrameLoop } from './app/createFrameLoop.js';
 import { createCoachFlow } from './app/createCoachFlow.js';
+import { createTourFlow } from './app/createTourFlow.js';
 import { HandCoach } from './gestures/HandCoach.js';
 import { createLightMeter } from './input/lightMeter.js';
 import { hasPracticed } from './app/practiceFlag.js';
@@ -149,10 +150,15 @@ const decorFlow = createDecorFlow({
 });
 const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), snow, card, game, race });
 
+/* ---------- Newbie tour: once per browser after the start screen, ? / ❓ to replay ---------- */
+const tourFlow = createTourFlow({
+  tour: new Tour({ labels: MESSAGES.tour, onClose: (result) => tourFlow.onClose(result) }), button: $('tour-btn'),
+  dispatch: (action) => dispatch(action), isKeyboardOnly: () => startup.isKeyboardOnly(), track: events.track,
+});
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,
   card, game, race, openPicker: cardFlow.openPicker, closePicker: cardFlow.closePicker,
-  challengeSeed: challengeFlow.challengeSeed, needsPractice: () => !hasPracticed(),
+  challengeSeed: challengeFlow.challengeSeed, needsPractice: () => !hasPracticed(), tour: tourFlow,
 });
 gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart' }));
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
@@ -164,6 +170,7 @@ window.addEventListener('resize', () => cardFlow.resize());
 /* ---------- Start-up ---------- */
 const startup = createStartup({
   startScreen, toast, sfx, dom, startCamera, createTracker: (opts) => HandTracker.create(opts), dispatch, track: events.track,
+  onFreePlay: () => tourFlow.onFreePlay(),
 });
 const keys = createKeyRoundTracker({ game }); // a round a key helped never posts to the board
 const leaderboardFlow = createLeaderboardFlow({
@@ -182,6 +189,7 @@ const handInput = createHandInput({
 const lightMeter = createLightMeter({ video: dom.video, canvas: document.createElement('canvas') });
 const coachFlow = createCoachFlow({
   coach: new HandCoach(), hint: new CoachHint($('coach-hint')), getTracker: startup.getTracker, track: events.track, lightMeter,
+  isPaused: () => tourFlow.isOpen,
 });
 const qualityFlow = createQualityFlow({ governor: new QualityGovernor(), stage, snow, handInput, track: events.track });
 createFrameLoop({
