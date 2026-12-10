@@ -107,7 +107,7 @@ const card = new CardMode({
   hasCamera: () => Boolean(dom.bgVideo.srcObject),
   hooks: createCardHooks({
     stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, overlay: cardOverlay, countdown, preview, hud,
-    backdrop, bgVideo: dom.bgVideo, requestCapture: () => cardFlow.requestCapture(), getCard: () => card,
+    backdrop, bgVideo: dom.bgVideo, shakeTarget: dom.canvas, requestCapture: () => cardFlow.requestCapture(), getCard: () => card,
   }),
 });
 const cardFlow = createCardFlow({

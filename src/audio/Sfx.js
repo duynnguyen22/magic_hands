@@ -4,6 +4,13 @@ const ROOT_NOTES = [523.25, 587.33, 659.25, 783.99];
 const NOTE_S = 0.5;
 const BEEP_HZ = 880; // countdown tick pitch
 const CLICK_S = 0.08; // shutter noise length
+const ROAR_HZ = 160; // angry growl starting pitch (Hz)
+const ROAR_S = 0.6; // angry growl duration (s)
+const ROAR_SLIDE = 0.4; // pitch drop ratio over the growl
+const ROAR_GAIN = 0.14; // sawtooth growl volume
+const ROAR_NOISE_FROM_HZ = 140; // low bandpass start for growl noise
+const ROAR_NOISE_TO_HZ = 360; // bandpass peak for growl noise
+const ROAR_NOISE_PEAK = 0.28; // growl noise peak volume
 
 /**
  * Named sounds, built from the synth primitives below. To add a sound, add a
@@ -24,6 +31,10 @@ const RECIPES = Object.freeze({
   cheer: (synth) =>
     synth.arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], { wave: 'triangle', step: 0.09, gain: 0.14 }),
   boop: (synth) => synth.arpeggio([330, 220], { wave: 'sine', step: 0.12, gain: 0.16, length: 0.25 }),
+  roar: (synth) => {
+    synth.arpeggio([ROAR_HZ], { wave: 'sawtooth', step: 0, gain: ROAR_GAIN, slide: ROAR_SLIDE, length: ROAR_S });
+    synth.whoosh(ROAR_S, { from: ROAR_NOISE_FROM_HZ, to: ROAR_NOISE_TO_HZ, peak: ROAR_NOISE_PEAK });
+  },
 });
 
 /** Tiny WebAudio synth. Silent until unlock() runs inside a user gesture. */

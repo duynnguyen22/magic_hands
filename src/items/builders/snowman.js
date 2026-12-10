@@ -2,8 +2,14 @@ import * as THREE from 'three';
 import { material, mesh, surfaceZ } from '../parts.js';
 
 const HEAD_R = 0.38;
+const ANGRY_ARM_ROT = 1.0; // raised-overhead arm angle when angry (rad)
+const ANGRY_BROW_ROT = 0.38; // inward-down brow tilt when angry (rad)
 
-/** ⛄ Snowman with googly eyes, a top hat, a scarf and a waving stick arm. */
+/**
+ * ⛄ Snowman with googly eyes, a top hat, a scarf and a waving stick arm.
+ * Exposes `userData.setAngry(isAngry)` to toggle an angry scowl and raised arms.
+ * @returns {THREE.Group}
+ */
 export function buildSnowman() {
   const group = new THREE.Group();
   const snow = material(0xffffff, { roughness: 0.9, flatShading: false });
@@ -18,25 +24,50 @@ export function buildSnowman() {
   const head = new THREE.Group();
   head.position.y = 2.28;
   head.add(mesh(new THREE.SphereGeometry(HEAD_R, 24, 16), snow));
-  const pupils = addFace(head, black);
+  const { pupils, smile } = addFace(head, black);
+  const { brows, frown } = addAngryParts(head, black);
   head.add(buildTopHat());
   group.add(head, ...buildScarf());
 
   const arms = addArms(group);
-
-  group.userData.tick = (t) => {
-    arms[1].rotation.z = Math.sin(t * 7) * 0.4; // enthusiastic wave
-    arms[0].rotation.z = Math.sin(t * 2) * 0.12;
-    head.rotation.z = Math.sin(t * 2.2) * 0.12;
-    pupils.forEach((p, i) => {
-      p.position.x = p.userData.base.x + Math.sin(t * 9 + i * 2) * 0.035;
-      p.position.y = p.userData.base.y + Math.cos(t * 11 + i) * 0.035;
-    });
-  };
+  attachBehavior(group, { head, arms, pupils, smile, frown, brows });
   return group;
 }
 
-/** Googly eyes, carrot nose and coal smile. Returns the pupils so they can jiggle. */
+/** Wires `userData.setAngry` and `userData.tick` (allocation-free) onto the snowman group. */
+function attachBehavior(group, { head, arms, pupils, smile, frown, brows }) {
+  let angry = false;
+
+  group.userData.setAngry = (isAngry) => {
+    angry = Boolean(isAngry);
+    for (let i = 0; i < smile.length; i++) smile[i].visible = !angry;
+    for (let i = 0; i < frown.length; i++) frown[i].visible = angry;
+    for (let i = 0; i < brows.length; i++) brows[i].visible = angry;
+  };
+
+  group.userData.tick = (t) => {
+    if (angry) {
+      arms[0].rotation.z = -ANGRY_ARM_ROT;
+      arms[1].rotation.z = ANGRY_ARM_ROT;
+      head.rotation.z = 0;
+      for (let i = 0; i < pupils.length; i++) {
+        pupils[i].position.x = pupils[i].userData.base.x;
+        pupils[i].position.y = pupils[i].userData.base.y;
+      }
+      return;
+    }
+    arms[1].rotation.z = Math.sin(t * 7) * 0.4; // enthusiastic wave
+    arms[0].rotation.z = Math.sin(t * 2) * 0.12;
+    head.rotation.z = Math.sin(t * 2.2) * 0.12;
+    for (let i = 0; i < pupils.length; i++) {
+      const p = pupils[i];
+      p.position.x = p.userData.base.x + Math.sin(t * 9 + i * 2) * 0.035;
+      p.position.y = p.userData.base.y + Math.cos(t * 11 + i) * 0.035;
+    }
+  };
+}
+
+/** Googly eyes, carrot nose and coal smile. Returns pupils and smile dots for animation/toggling. */
 function addFace(head, black) {
   const pupils = [];
   for (const side of [-1, 1]) {
@@ -55,13 +86,43 @@ function addFace(head, black) {
   nose.rotation.x = Math.PI / 2;
   head.add(nose);
 
+  const smile = [];
   for (let i = 0; i < 5; i++) {
     const a = -1 + i * 0.5;
     const x = Math.sin(a) * 0.17;
     const y = -0.1 - 0.06 * Math.cos(a);
-    head.add(mesh(new THREE.SphereGeometry(0.028, 8, 6), black, x, y, surfaceZ(HEAD_R, x, y)));
+    const dot = mesh(new THREE.SphereGeometry(0.028, 8, 6), black, x, y, surfaceZ(HEAD_R, x, y));
+    head.add(dot);
+    smile.push(dot);
   }
-  return pupils;
+  return { pupils, smile };
+}
+
+/** Slanted angry brows and flipped coal frown, hidden until `setAngry(true)`. */
+function addAngryParts(head, black) {
+  const brows = [];
+  for (const side of [-1, 1]) {
+    const x = side * 0.13;
+    const y = 0.2;
+    const z = surfaceZ(HEAD_R, x, y) + 0.03;
+    const brow = mesh(new THREE.BoxGeometry(0.18, 0.035, 0.04), black, x, y, z);
+    brow.rotation.z = side * ANGRY_BROW_ROT;
+    brow.visible = false;
+    head.add(brow);
+    brows.push(brow);
+  }
+
+  const frown = [];
+  for (let i = 0; i < 5; i++) {
+    const a = -1 + i * 0.5;
+    const x = Math.sin(a) * 0.17;
+    const y = -0.2 + 0.06 * Math.cos(a);
+    const dot = mesh(new THREE.SphereGeometry(0.028, 8, 6), black, x, y, surfaceZ(HEAD_R, x, y));
+    dot.visible = false;
+    head.add(dot);
+    frown.push(dot);
+  }
+  return { brows, frown };
 }
 
 function buildTopHat() {

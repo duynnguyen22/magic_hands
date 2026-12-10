@@ -98,7 +98,7 @@ src/
   items/               Spawnable 3D items.
     catalog.js           Registry: item key → builder, size, motion, notes. Data only.
     builders/*.js        One file per item. Each returns a fresh THREE.Group.
-    motions.js           Movement strategies (fall, pogo, float, fly to a card spot, tumble off the card).
+    motions.js           Movement strategies (fall, pogo, float, fly to a card spot, tumble off the card, lunge at the camera).
     ItemManager.js       Lifecycle: spawn, place (fly to a card spot), reject (tumble off), step, melt, dispose.
     parts.js             Shared builder helpers (material, mesh, surfaceZ).
     itemScale.js         worldScale(def, scale, sizeFactor): the fixed size of a placed item.
@@ -107,9 +107,10 @@ src/
     DecorSession.js      Which spots are filled; a stacked spot opens once its base is filled; the hint.
     DecorScene.js        Phase machine: building → complete; offerItem → placed | rejected | ignored.
   card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
-    CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview.
+    CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview;
+                         a scare card goes building → scaring → capturing → preview (onLunge, then capture at the reaction).
     CardSession.js       Which spots of a layout are filled; the next-spot hint.
-    templates.js         The layouts (Classic, Cozy, Party): spots, palette, frame style. Data only.
+    templates.js         The layouts (Classic, Cozy, Party, Surprise!): spots, palette, frame style. Data only.
     cardGeometry.js      Card rect, card space → screen px, cover-fit camera → screen, export crops.
     paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
@@ -167,6 +168,10 @@ dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + 
       → hooks (createCardHooks): onPlace → items.place (fly to spot) | onReject → items.reject (tumble)
       → card full → celebrating → countdown → capturing → hooks.onCapture → cardFlow.requestCapture()
       → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
+A scare card (`finale: 'scare'`) swaps celebrating + countdown for `scaring`: its last-only snowman flies in and lands, a still
+beat (`SCARE.STILL_S`) passes, counted from the landing on the first scare and from the retake on a retake, then
+`hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion) and capture at the player's reaction
+(`CARD.SCARE`). Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
 
 Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
 and are dropped during the countdown and results (melt is always dropped).
@@ -259,7 +264,8 @@ photo has to be read in the same task.
 
 **L: Liskov substitution.** Anything registered in a table must honour the contract:
 - Builders return a **new** `THREE.Group`, origin at the item's **base**
-  (y = 0 is the ground contact point), optional `userData.tick(t, dt)`, no side effects.
+  (y = 0 is the ground contact point), optional `userData.tick(t, dt)`, optional `userData.setAngry(isAngry)` (the snowman; used by the
+  Surprise! scare), no side effects.
 - Motions implement `{ minLift(scale), step(obj, state, dt, t, world), init?(state) }`
   and only touch `obj.position` and `state`.
 - Every Action producer emits the shapes in `types.js`. Positions are always NormPoints.
@@ -389,10 +395,11 @@ write a pure detector like `heartDetector.js` with tests, and call it from `Gest
 from a handler in `createActionHandler.js`.
 
 **Add a card layout (e.g. ❄️ Frosty)**
-1. Add a `template({ id, name, emoji, title, palette, frame, spots })` entry to `card/templates.js`.
+1. Add a `template({ id, name, emoji, title, palette, frame, spots, finale })` entry to `card/templates.js`.
    Spots are card space (0..1, top-left origin) where the item's base lands, in hint order. Keep them
    on the card and out of `CARD.FACE_ZONE` (`templates.test.js` checks both); bottom-row items stand
    on y ≈ 0.93–0.95 so they sit just above the name ribbon.
+   For a scare finale set `finale: 'scare'` and make the final spot the only one with `last: true`.
 2. Reuse a frame style (`candy`, `pine`, `confetti`) or add a painter to `card/framePainters.js`
    (and to the style list in `templates.test.js`).
 3. Nothing else: the picker, overlay and export read the template. Check it in the browser at

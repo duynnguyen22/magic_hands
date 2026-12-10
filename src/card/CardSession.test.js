@@ -10,6 +10,15 @@ const makeTemplate = () => ({
   ],
 });
 
+const LAST_TEMPLATE = Object.freeze({
+  id: 'last',
+  spots: Object.freeze([
+    Object.freeze({ id: 'a', item: 'tree', x: 0.1, y: 0.9, size: 0.6 }),
+    Object.freeze({ id: 'b', item: 'star', x: 0.1, y: 0.2, size: 0.5 }),
+    Object.freeze({ id: 'c', item: 'snowman', x: 0.9, y: 0.9, size: 0.6, last: true }),
+  ]),
+});
+
 describe('CardSession', () => {
   it('places into the first empty spot of that kind', () => {
     const s = new CardSession(makeTemplate());
@@ -58,5 +67,20 @@ describe('CardSession', () => {
     s.place('tree');
     s.reset();
     expect(t).toEqual(copy);
+  });
+  it('keeps a last-only spot locked until every other spot is filled', () => {
+    const s = new CardSession(LAST_TEMPLATE);
+    expect(s.place('snowman')).toBeNull();
+    expect(s.isWaiting('snowman')).toBe(true);
+    s.place('tree');
+    s.place('star');
+    expect(s.isWaiting('snowman')).toBe(false);
+    expect(s.place('snowman')).toMatchObject({ id: 'c' });
+    expect(s.isComplete).toBe(true);
+  });
+  it('isWaiting is false for items with no last-only spot', () => {
+    const s = new CardSession(LAST_TEMPLATE);
+    expect(s.isWaiting('tree')).toBe(false);
+    expect(s.isWaiting('hat')).toBe(false);
   });
 });

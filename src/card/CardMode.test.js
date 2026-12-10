@@ -9,13 +9,28 @@ const FIXTURE = Object.freeze({
     Object.freeze({ id: 'b', item: 'star', x: 0.9, y: 0.1, size: 1 }),
   ]),
 });
-const TIMING = { ...CARD, CELEBRATE_S: 1, STEP_S: 1, REPLACE_GRACE_S: 2 };
+const SCARE_FIXTURE = Object.freeze({
+  id: 'scare',
+  finale: 'scare',
+  spots: Object.freeze([
+    Object.freeze({ id: 'a', item: 'tree', x: 0.1, y: 0.1, size: 1 }),
+    Object.freeze({ id: 'c', item: 'snowman', x: 0.5, y: 0.9, size: 1, last: true }),
+  ]),
+});
+const TIMING = {
+  ...CARD,
+  CELEBRATE_S: 1,
+  STEP_S: 1,
+  REPLACE_GRACE_S: 2,
+  FLY_S: 1,
+  SCARE: { ...CARD.SCARE, STILL_S: 1, LUNGE_S: 1, REACT_S: 1 },
+};
 
 let calls;
 let m;
 
 function recordingHooks() {
-  calls = { onPhase: [], onPlace: [], onReject: [], onCountdown: [], onCapture: [], onReset: [] };
+  calls = { onPhase: [], onPlace: [], onReject: [], onCountdown: [], onCapture: [], onReset: [], onLunge: [] };
   return Object.fromEntries(Object.keys(calls).map((k) => [k, (arg) => calls[k].push(arg)]));
 }
 
@@ -25,8 +40,18 @@ const fill = (mode) => {
   mode.offerItem('star', 'B');
 };
 
+const fillScare = (mode) => {
+  mode.start('scare');
+  mode.offerItem('tree', 'A');
+  mode.offerItem('snowman', 'S');
+};
+
 beforeEach(() => {
-  m = new CardMode({ hooks: recordingHooks(), templates: { fixture: FIXTURE }, timing: TIMING });
+  m = new CardMode({
+    hooks: recordingHooks(),
+    templates: { fixture: FIXTURE, scare: SCARE_FIXTURE },
+    timing: TIMING,
+  });
 });
 
 describe('CardMode', () => {
@@ -46,7 +71,7 @@ describe('CardMode', () => {
     expect(m.offerItem('tree', 'A')).toBe('placed');
     expect(calls.onPlace[0]).toMatchObject({ item: 'tree', from: 'A' });
     expect(m.offerItem('hat', 'B')).toBe('rejected');
-    expect(calls.onReject[0]).toEqual({ item: 'hat', from: 'B' });
+    expect(calls.onReject[0]).toEqual({ item: 'hat', from: 'B', reason: 'wrong' });
   });
 
   it('runs celebrate, 3,2,1, capture exactly once, then preview', () => {
@@ -148,5 +173,63 @@ describe('CardMode', () => {
     m2.offerItem('tree', 'A');
     m2.start('starOnly');
     expect(m2.offerItem('tree', 'A')).toBe('rejected'); // this card never had a tree
+  });
+});
+
+describe('CardMode scare finale', () => {
+  it('rejects the snowman with reason "last" until the rest of a scare card is full', () => {
+    m.start('scare');
+    expect(m.offerItem('snowman', 'S')).toBe('rejected');
+    expect(calls.onReject[0]).toEqual({ item: 'snowman', from: 'S', reason: 'last' });
+    expect(m.phase).toBe('building');
+  });
+  it('the first scare waits for the snowman to land: no onLunge before FLY_S + STILL_S', () => {
+    fillScare(m);
+    m.update(1.9);
+    expect(calls.onLunge).toEqual([]);
+    m.update(0.1);
+    expect(calls.onLunge).toHaveLength(1);
+  });
+  it('a scare card lunges after landing plus the still beat and captures at the reaction, with no countdown', () => {
+    fillScare(m);
+    expect(m.phase).toBe('scaring');
+    expect(m.acceptsGestures).toBe(false);
+    m.update(1);
+    expect(calls.onLunge).toEqual([]);
+    m.update(1);
+    expect(calls.onLunge).toEqual([{ spot: expect.objectContaining({ id: 'c' }) }]);
+    m.update(1); m.update(0.9);
+    expect(calls.onCapture).toHaveLength(0);
+    m.update(0.1);
+    expect(m.phase).toBe('capturing');
+    expect(calls.onCapture).toHaveLength(1);
+    expect(calls.onLunge).toHaveLength(1);
+    expect(calls.onCountdown).toEqual([]);
+  });
+  it('retake on a scare card scares again after STILL_S only (the snowman is already in place)', () => {
+    fillScare(m); m.update(4); m.captured();
+    m.retake();
+    expect(m.phase).toBe('scaring');
+    m.update(0.9);
+    expect(calls.onLunge).toHaveLength(1);
+    m.update(0.1);
+    expect(calls.onLunge).toHaveLength(2);
+    m.update(1.9);
+    expect(calls.onCapture).toHaveLength(1);
+    m.update(0.1);
+    expect(calls.onCapture).toHaveLength(2);
+    expect(calls.onCountdown).toEqual([]);
+  });
+  it.each(['exit', 'newCard'])('%s during the scare cancels the lunge and the capture', (action) => {
+    fillScare(m); m.update(0.5);
+    m[action]();
+    m.update(5);
+    expect(calls.onLunge).toEqual([]);
+    expect(calls.onCapture).toEqual([]);
+  });
+  it('a held snowman pose after the scare starts is ignored, not scolded', () => {
+    fillScare(m);
+    expect(m.offerItem('snowman', 'S')).toBe('ignored');
+    expect(calls.onReject).toEqual([]);
   });
 });

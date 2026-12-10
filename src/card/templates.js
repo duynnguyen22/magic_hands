@@ -1,16 +1,29 @@
 /**
- * @typedef {{ id: string, item: string, x: number, y: number, size: number }} Spot
+ * @typedef {{ id: string, item: string, x: number, y: number, size: number, last?: boolean }} Spot
  *   x/y are card-space (0..1, top-left origin); size multiplies ITEMS.SCALE.
+ *   last: fills only after every other spot (the Surprise! finale).
  * @typedef {{
  *   id: string, name: string, emoji: string, title: string,
  *   palette: { frame: string, accent: string, title: string, text: string },
  *   frame: 'candy' | 'pine' | 'confetti',
+ *   finale?: 'scare',
  *   spots: ReadonlyArray<Spot>,
  * }} CardTemplate
  */
 
-/** Freezes a spot so shared layouts can't be edited at runtime. */
-const spot = (id, item, x, y, size) => Object.freeze({ id, item, x, y, size });
+/**
+ * Freezes a spot so shared layouts can't be edited at runtime.
+ * @param {string} id
+ * @param {string} item
+ * @param {number} x card-space x (0..1)
+ * @param {number} y card-space y (0..1)
+ * @param {number} size
+ * @param {{ last?: boolean }} [opts] `last` is set only when true
+ * @returns {Readonly<Spot>}
+ */
+const spot = (id, item, x, y, size, { last } = {}) => Object.freeze(
+  last ? { id, item, x, y, size, last: true } : { id, item, x, y, size },
+);
 
 /** Freezes a template, its palette and its spot list. Spot order = hint order. */
 const template = (t) => Object.freeze({
@@ -19,7 +32,7 @@ const template = (t) => Object.freeze({
   spots: Object.freeze(t.spots),
 });
 
-/** The three card layouts, keyed by id. Spots sit around the edges, clear of the face zone. */
+/** The four card layouts, keyed by id. Spots sit around the edges, clear of the face zone. */
 export const CARD_TEMPLATES = Object.freeze({
   classic: template({
     id: 'classic', name: 'Classic', emoji: '🎄', title: 'Merry Christmas!',
@@ -57,6 +70,20 @@ export const CARD_TEMPLATES = Object.freeze({
       spot('candy-l', 'candy', 0.37, 0.95, 0.5),
       spot('candy-r', 'candy', 0.63, 0.95, 0.5),
       spot('gift-r', 'gift', 0.88, 0.94, 0.55),
+    ],
+  }),
+  surprise: template({
+    id: 'surprise', name: 'Surprise!', emoji: '😱', title: 'Surprise!',
+    palette: { frame: '#0d47a1', accent: '#e1f5fe', title: '#ffffff', text: '#b3e5fc' },
+    frame: 'pine',
+    finale: 'scare',
+    spots: [
+      spot('star', 'star', 0.14, 0.22, 0.55),
+      spot('hat', 'hat', 0.86, 0.22, 0.6),
+      spot('tree', 'tree', 0.12, 0.94, 0.6),
+      spot('gift', 'gift', 0.4, 0.95, 0.5),
+      // The last spot: the snowman fills only after the others, then scares the player
+      spot('snowman', 'snowman', 0.86, 0.94, 0.65, { last: true }),
     ],
   }),
 });
