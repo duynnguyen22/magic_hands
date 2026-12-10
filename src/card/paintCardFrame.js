@@ -14,6 +14,8 @@ const FONT_FAMILY = '"Fredoka", sans-serif';
 const TITLE = Object.freeze({ CENTER_Y: 0.07, MAX_SIZE: 0.082, MAX_WIDTH: 0.8, SCRIM_END_Y: 0.12 });
 /** Bottom ribbon: centre y (of h), height, font size, padding and max width (of w). */
 const RIBBON = Object.freeze({ CENTER_Y: 0.973, HEIGHT: 0.045, FONT: 0.028, PAD: 0.035, MAX_WIDTH: 0.62 });
+/** The crack's fixed pattern, built once and never mutated (a constant, not module state). */
+const CRACK_PATTERN = crackPattern();
 const SCRIM = 'rgba(5, 6, 26, 0.38)';
 const TEXT_SHADOW = 'rgba(0, 0, 0, 0.5)';
 
@@ -37,7 +39,7 @@ export function paintCardFrame(ctx, w, h, template, {
   if (!paintBand) throw new Error(`Unknown card frame style: ${template.frame}`);
   if (showTitle) paintScrim(ctx, w, h);
   paintBand(ctx, w, h, template.palette);
-  if (crack) paintCrack(ctx, w, h, crackPattern(), crack);
+  if (crack) paintCrack(ctx, w, h, CRACK_PATTERN, crack);
   if (showTitle && title) paintTitle(ctx, w, h, title, template.palette, titleOffset);
   const ribbon = [name, date].filter(Boolean).join('  ·  ');
   if (ribbon) paintRibbon(ctx, w, h, ribbon, template.palette);

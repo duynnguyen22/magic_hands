@@ -122,7 +122,7 @@ src/
     CardSession.js       Which spots of a layout are filled; the next-spot hint.
     templates.js         The layouts (Classic, Cozy, Party, Surprise!): spots, palette, frame style. Data only.
     cardGeometry.js      Card rect, card space → screen px, cover-fit camera → screen, export crops.
-    paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
+    paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style); an optional `crack` is painted after the band.
     crackPattern.js      Pure: the seeded Surprise! crack in card space; `photoCrack(template)` = its settled state for the photo.
     paintCrack.js        Canvas 2D: a crack at a growth fraction, with its impact starburst; chips falling or settled as gaps.
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
@@ -186,6 +186,7 @@ beat (`SCARE.STILL_S`) passes, counted from the landing on the first scare and f
 `hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion), `hooks.onCrack({ spot })` at the lunge's peak
 (`lungeAt + LUNGE_S`, once per scare; the overlay cracks live, with a crack sound), and capture at the player's reaction
 (`CARD.SCARE`). `CardExport` re-letters the photo with the settled crack (`photoCrack`), so every name edit keeps it.
+Hide me keeps the crack; a new card, a retake's scare and leaving Card Mode clear it (`createCardHooks`).
 Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
 
 Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,

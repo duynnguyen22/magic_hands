@@ -121,7 +121,7 @@ export const CARD = Object.freeze({
       JITTER: 0.35,                            // most a crack turns per step (radians)
       FORK_CHANCE: 0.4,                        // chance a main crack sprouts one shorter fork
       CHIPS: 4,                                // border flakes that fall off at the impact
-      CHIP_SIZE: 0.03,                         // side of a flake
+      CHIP_SIZE: 0.03,                         // flake radius: centre to corner, card-space units
       GROW_S: 0.15,                            // how long the crack takes to spread
       CHIP_FALL_S: 0.6,                        // how long the flakes fall
     }),

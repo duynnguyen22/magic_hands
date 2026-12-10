@@ -19,10 +19,10 @@ const FLASH_RING_WIDTH_RATIO = 0.004;                  // impact flash ring stro
 const FLASH_RING_COLOR = 'rgba(255, 255, 255, 0.35)';  // faint white colour of the impact flash ring
 const GAP_COLOR = 'rgba(10, 36, 110, 1)';             // darker frame shade filling each broken chip gap
 const GAP_RIM_COLOR = 'rgba(255, 255, 255, 0.9)';     // light rim stroke outlining each chip gap
-const GAP_RIM_PX = 2;                                  // pixel width of the light rim around each chip gap
+const GAP_RIM_RATIO = 0.0019;                          // light rim width around each chip gap as a fraction of card width (~2 px at 1080)
 const CHIP_COLOR = '#f0f4ff';                          // light frame colour filling each falling chip
 const CHIP_OUTLINE_COLOR = 'rgba(40, 50, 90, 0.85)';   // thin darker outline around each falling chip
-const CHIP_OUTLINE_PX = 1;                             // pixel width of the outline on each falling chip
+const CHIP_OUTLINE_RATIO = 0.001;                      // outline width on each falling chip as a fraction of card width (~1 px at 1080)
 const CHIP_GRAVITY = 0.55;                             // downward acceleration of falling chips (card heights / s²)
 const CHIP_SPIN_RAD_S = 3.2;                           // angular speed (rad/s) of a falling chip around its centroid
 
@@ -58,7 +58,7 @@ function clipPolyline(points, w, h, progress) {
 function strokeTapered(ctx, pts, baseWidth) {
   const count = pts.length - 1;
   for (let i = 0; i < count; i += 1) {
-    const t = i / count;
+    const t = (i + 1) / count; // reaches 1 on the last segment so the tip honours TIP_WIDTH_RATIO
     ctx.lineWidth = baseWidth * (1 - (1 - TIP_WIDTH_RATIO) * t);
     ctx.beginPath();
     ctx.moveTo(pts[i].x, pts[i].y);
@@ -129,7 +129,7 @@ function tracePolygon(ctx, pts) {
 }
 
 /** Paints a single detached chip falling under gravity, spinning around its centroid and fading out. */
-function paintFallingChip(ctx, pts, fallS, durationS, index, h) {
+function paintFallingChip(ctx, pts, fallS, durationS, index, w, h) {
   let cx = 0;
   let cy = 0;
   for (const p of pts) {
@@ -151,7 +151,7 @@ function paintFallingChip(ctx, pts, fallS, durationS, index, h) {
   ctx.fillStyle = CHIP_COLOR;
   ctx.fill();
   ctx.strokeStyle = CHIP_OUTLINE_COLOR;
-  ctx.lineWidth = CHIP_OUTLINE_PX;
+  ctx.lineWidth = Math.max(MIN_OUTLINE_PX, CHIP_OUTLINE_RATIO * w);
   ctx.stroke();
   ctx.restore();
 }
@@ -168,9 +168,9 @@ function paintChips(ctx, w, h, chips, fallS) {
     ctx.fillStyle = GAP_COLOR;
     ctx.fill();
     ctx.strokeStyle = GAP_RIM_COLOR;
-    ctx.lineWidth = GAP_RIM_PX;
+    ctx.lineWidth = Math.max(MIN_OUTLINE_PX, GAP_RIM_RATIO * w);
     ctx.stroke();
-    if (falling) paintFallingChip(ctx, pts, fallS, durationS, i, h);
+    if (falling) paintFallingChip(ctx, pts, fallS, durationS, i, w, h);
   }
 }
 
