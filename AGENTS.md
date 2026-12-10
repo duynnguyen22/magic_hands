@@ -38,10 +38,13 @@ api/                   Vercel functions (server entries; Web handler `GET(reques
 vercel.json            Rewrites `/c` to `/api/c` and includes api/_fonts in the og function. Vite builds only index.html, so dist/ has no api folder.
 src/
   main.js              Composition root: creates every module and wires them. Nothing else does, except
-                       app/createRaceSetup.js (it gets its DOM elements from main.js and builds the race modules).
+                       app/createRaceSetup.js and app/createCardSetup.js (they get their DOM elements from main.js
+                       and build the race / card modules).
   insights.js          Second entry (production builds only): Vercel Web Analytics + Speed Insights, URLs
                        scrubbed of query/hash by app/scrubInsightsEvent (a challenge link carries a name).
-  config.js            ALL tuning numbers (timing, thresholds, sizes, URLs).
+  config.js            ALL tuning numbers (timing, thresholds, sizes, URLs). Re-exports config/input.js (hands, camera,
+                       coach, light) and config/play.js (Rush, Race, leaderboard, challenge, preview): import from
+                       config.js only.
   types.js             JSDoc typedefs shared across layers (HandFrame, Action, NormPoint…).
   style.css            Imports card-mode.css (camera bg, card window, hint, picker, HUD), card-preview.css,
                        game-mode.css (Gesture Rush board, target card, results), challenge.css, leaderboard.css
@@ -53,6 +56,8 @@ src/
     DecorPlacement.js       Yard spot → world point / CSS px / size; shrinks pieces in narrow windows and keeps
                             a stacked spot on its base's placed size.
     createDecorFlow.js      Free-play wiring on the frame loop: the next-spot hint over the yard.
+    createDemoFlow.js       The laptop-only screen's attract loop on the frame loop: AttractDemo's Actions → dispatch;
+                            stop melts and resets the yard.
     createErrorReport.js    Pure: page errors → capped, deduped, URL-scrubbed `js_error` events (kind, message, file, line).
     bindErrorReport.js      Adds the window error / unhandledrejection and canvas webglcontextlost listeners.
     createStartup.js        Start screen → camera + hand model (or keyboard only); owns the tracker.
@@ -64,13 +69,17 @@ src/
     createCardHooks.js      CardMode hooks: items fly to spots, camera/backdrop, overlay, confetti, sound.
     createCardFlow.js       Card wiring on the frame loop: picker, start, hint, resize, capture after render.
     CardExport.js           The finished photo: re-letters it on name edits; Download.
+    createCardSetup.js      Builds Card Mode for main.js (kept out of it for its 200-line limit): overlay, picker, preview,
+                            HUD, export, CardMode + hooks, card flow, and the card / hide-me HUD buttons. main.js passes
+                            the elements in.
     createGameHooks.js      RushGame hooks: hit pops a short-lived item at the hand, HUD, results, sound.
     createRaceSetup.js      Builds Gesture Race for main.js (kept out of it for its 200-line limit): two interpreters, RaceHud,
                             RaceResults, RaceGame + its hooks, and the race button wiring. main.js passes the elements in.
     createRaceHooks.js      RaceGame hooks: hit pops an item at that player's hand, split HUD, camera view, results, sound.
     cameraView.js           The shared full-screen camera view (card and race both use it).
     targetFeedback.js       Shared by the game and race hooks: the item that pops at a hit, target text and sounds.
-    createChallengeFlow.js  Challenge links: start banner, replay the friend's seed, results link + copy, phone gate.
+    createChallengeFlow.js  Challenge links: start banner, replay the friend's seed, results link + copy; phone gate: copy,
+                            email, native share, Try anyway; starts/stops the attract demo.
     deviceGate.js           Pure: phones/tablets (no mouse or trackpad) get the laptop-only screen.
     bestScore.js            Gesture Rush best score in localStorage (tolerates a throwing storage).
     practiceFlag.js         This browser did the Rush practice (blocked storage counts as done).
@@ -106,6 +115,7 @@ src/
     decorLayout.js       The spots (screen x, lift above the ground, size, base spot). Data only.
     DecorSession.js      Which spots are filled; a stacked spot opens once its base is filled; the hint.
     DecorScene.js        Phase machine: building → complete; offerItem → placed | rejected | ignored.
+    AttractDemo.js       Pure: the attract loop's timeline: a spawn per spot in layout order, hold, melt, again (DEMO in config).
   card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
     CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview;
                          a scare card goes building → scaring → capturing → preview (onLunge, then capture at the reaction).
@@ -127,7 +137,8 @@ src/
     maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in; out as `/c?c=…` (tamper-safe), who won.
     challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree.
-  share/downloadBlob.js Saves the finished PNG through a temporary download link.
+  share/               downloadBlob.js saves the finished PNG through a temporary download link; nativeShare.js opens
+                       the system share sheet with an injected navigator (AbortError = cancelled, not an error).
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
   net/createLeaderboard.js Gesture Rush leaderboard → Supabase RPCs `submit_score` / top 10; never rejects (null on failure
                        or after LEADERBOARD.TIMEOUT_MS).
@@ -140,8 +151,8 @@ src/
                        pure: hillProfile, fairyLights.
   ui/                  DOM widgets: Toast, StartScreen, HandOverlay, SpotHint, CardOverlay, LayoutPicker,
                        Countdown, CardPreview, CardHud, GameHud, GameResults (+ LeaderboardPanel), RaceHud, RaceResults
-                       (hudHelpers.js: pop/shake helpers they share), PhoneGate,
-                       CoachHint. index.js re-exports them for main.js (it creates nothing).
+                       (hudHelpers.js: pop/shake helpers they share), PhoneGate (laptop-only screen with a share button;
+                       `body.phone-gated` while shown), CoachHint. index.js re-exports them for main.js (it creates nothing).
   audio/Sfx.js         WebAudio synth + named sound recipes.
   utils/math.js        Pure helpers (randFloat, pick, clamp, easeOutBack).
   utils/seededRng.js   Repeatable rng (mulberry32): a Rush round's seed replays its targets; card decorations.
@@ -216,6 +227,9 @@ and hands `track` to createStartup, createChallengeFlow, createGameHooks, create
 (`once` to createHandInput). `bindErrorReport` sends `js_error` (window errors, unhandled rejections, a lost WebGL
 context) through the same `track`: at most `ERRORS.MAX_PER_PAGE` per page, each kind+message once, messages cut to
 `ERRORS.MESSAGE_MAX_CHARS` with URL queries and hashes removed.
+On the laptop-only screen createChallengeFlow sends `phone_gated` { challenged } before the gate shows,
+`gate_link_sent` { method: 'copy' | 'email' | 'share' } (a share only once the sheet reports it sent; a refused share
+that copies instead counts as 'copy') and `gate_try_anyway` { challenged } when the visitor plays on the phone anyway.
 Each event is a row {name, props: {…, session, env}}; a failed send is dropped. Never send a player's name.
 
 Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat crawlers don't run JS, so on Vercel
@@ -224,9 +238,18 @@ Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat
 name never reaches the game page); its `og:image` is `api/og`, which draws the card with satori + resvg. Both
 functions read the link with `readChallenge`, so a broken link gets the default page and card, and its og:url is
 `/c` itself (the static `/` has no card image). The phone gate sends a challenge on as its `/c` link too.
+
+Laptop-only screen (phones/tablets, deviceGate): createChallengeFlow shows PhoneGate and starts `demoFlow`.
+      → each frame demoFlow.update(dt) → AttractDemo.update(dt) → spawn / melt Actions → dispatch(action)
+      → free play's yard builds itself (DecorScene + createDecorHooks), celebrates, melts, and the loop starts again
+`DEMO` sets the timing; `REPEAT_GAP_S` > `DECOR.REPLACE_GRACE_S`, or DecorScene ignores the second 🍬 / 🎁 as a held
+pose. No camera, no model download, and silent: Sfx stays locked until a user gesture, and nothing on the gate unlocks
+it. The next-spot hint is off while the demo runs (decorFlow.isFreePlay). Share button: share/nativeShare (hidden
+without `navigator.share`; a closed sheet is not an error; a refused share copies the link instead).
+Try anyway: demo.stop() (items.meltAll + decor.reset) → gate hidden → the normal start screen; `gate_try_anyway`.
 ```
 
-Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → decor.update → card.update → game.update → gameHud.render → race.update → raceHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
+Then every frame (app/createFrameLoop): `qualityFlow.update → handInput.update → coachFlow.update → demoFlow.update → decor.update → card.update → game.update → gameHud.render → race.update → raceHud.render → ambientFlow.update → snow.update → items.update → bursts.update →
 hearts.update → cursors.update → cardFlow.update → decorFlow.update → stage.render → cardFlow.afterRender`. `afterRender` must stay
 right after `stage.render()`: three.js clears the WebGL canvas once the frame is composited, so the
 photo has to be read in the same task.
@@ -279,8 +302,9 @@ photo has to be read in the same task.
 - Modules receive collaborators through constructor/function parameters with
   sensible defaults (`new GestureInterpreter({ timing, detectHeart })`).
   They never reach for globals or `document.getElementById`.
-- Only `main.js` creates concrete instances and touches DOM ids. The one documented exception is
-  `app/createRaceSetup.js`, which receives its DOM elements from `main.js` and creates the race modules.
+- Only `main.js` creates concrete instances and touches DOM ids. The two documented exceptions are
+  `app/createRaceSetup.js` and `app/createCardSetup.js`, which receive their DOM elements from `main.js` and create
+  the race / card modules.
 - Third-party specifics stay behind one adapter: MediaPipe → `HandTracker`
   (+ `HandOverlay` for drawing). Swapping the tracker must not touch `gestures/GestureInterpreter.js`.
 
@@ -302,6 +326,8 @@ photo has to be read in the same task.
      → `card/cardGeometry` (Stage owns coordinate conversion; the card rect math is pure). Add no others.
    - `api/` is a server entry like `main.js`: it may import `game/`, `config` and `app/messages.js` only (nothing that
      touches the DOM, three.js or MediaPipe), and runs in plain Node, so `config.js` must load outside Vite.
+   - `config/` (input.js, play.js) is part of the config layer: only `config.js` imports it, and it imports nothing
+     outside `config/`.
    - Lower layers never import `main.js` or `app/`.
    - No circular imports.
 4. **No new globals and no module-level mutable state**, except the lazy texture cache in `scene/textures.js`.
@@ -323,7 +349,7 @@ photo has to be read in the same task.
     Don't clamp `dt` yourself; the loop already caps it at `MAX_FRAME_DT`.
     Explained exceptions: `qualityFlow.update(dt)` takes the real, uncapped frame time (slowness is what it measures);
     `handInput.update(now)` needs only the clock MediaPipe's video mode reads and returns the frame's
-    `{ hands, fired }`, which `coachFlow.update(now, frame)` reads; `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` and `race.update(dt)` need no `t`; `gameHud.render(game)` and `raceHud.render(race)`
+    `{ hands, fired }`, which `coachFlow.update(now, frame)` reads; `demoFlow.update(dt)`, `decor.update(dt)`, `card.update(dt)` and `game.update(dt)` and `race.update(dt)` need no `t`; `gameHud.render(game)` and `raceHud.render(race)`
     only draws the game's state (no time of its own); `cardFlow.update()` and `decorFlow.update()` take no
     time at all (they only mirror the next-spot hint), and `cardFlow.afterRender()` runs
     after `stage.render()` (see the frame order above).
@@ -359,19 +385,21 @@ photo has to be read in the same task.
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
-    `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `leaderboardSql` (supabase/),
+    `maxScore`, `playerName`, `createLeaderboard`, `browserFlag`, `createKeyRoundTracker`, `AttractDemo`, `nativeShare`, `leaderboardSql` (supabase/),
     plus `api/c` and `api/og` (the og test renders a real PNG; `c.test` also loads both entries in plain Node), `createActionHandler` (yard, card and game actions), `createChallengeFlow`, `createStartup`,
-    `createGameHooks`, `createRaceHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow` and `createFrameLoop`, with fakes.
+    `createGameHooks`, `createRaceHooks`, `createHandInput`, `createCoachFlow`, `createQualityFlow`, `createLeaderboardFlow`, `createRatingFlow`, `createDemoFlow` and `createFrameLoop`, with fakes.
 21. **Test behaviour, not internals**: feed frames/keys in, assert Actions/labels out.
     Inject short timings and fake detectors (see `GestureInterpreter.test.js`).
 22. **Bug fix = failing test first**, then the fix, when the bug is in testable logic.
 23. three.js/DOM/WebAudio modules aren't unit tested. Verify them in the browser
     (keyboard mode is enough for items and effects; gestures need a real camera).
 24. **Smoke tests** (`e2e/*.e2e.js`, not `*.spec.js`, which Vitest would run) play the production build with the
-    keyboard in headless Chromium: build the yard, make a card, play a Rush round to the results. They fail on
+    keyboard in headless Chromium: build the yard, make a card, play a Rush round to the results. A phone journey
+    (`e2e/phoneGate.e2e.js`) runs touch-only (`isMobile` + `hasTouch` make `(any-pointer: fine)` false): the gate
+    shows, the yard builds itself behind it with no key pressed, Try anyway brings back the start screen. They fail on
     any console error or a request to another host. `e2e/fakeBackend.js` answers Supabase (the build points at a
     fake host, so no run writes to the real project) and stubs Vercel's scripts and the web font. Keep them few
-    and on whole journeys; logic belongs in unit tests. They read the DOM ids in `index.html` and the hint's
+    and on whole journeys; logic belongs in unit tests. They read the DOM ids in `index.html` (`#phone-gate*` too) and the hint's
     key badge, so a renamed id or a changed journey (a new yard spot, a new practice step) updates them too.
     Waits follow the page (press until the hint moves or the score changes) and are measured in game time
     (`e2e/gameClock.js` mirrors the frame loop's capped clock), never fixed sleeps: under software WebGL a CI

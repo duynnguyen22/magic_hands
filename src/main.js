@@ -1,6 +1,6 @@
 /**
- * Composition root: the ONLY place that creates modules and wires them
- * together. Everything else receives its collaborators through constructors.
+ * Composition root: creates modules and wires them together (app/createCardSetup and app/createRaceSetup
+ * build Card Mode and the race from elements passed in). Everything else receives its collaborators.
  */
 import { Clock } from 'three';
 import './style.css';
@@ -18,29 +18,24 @@ import { HandTracker } from './gestures/HandTracker.js';
 import { GestureInterpreter } from './gestures/GestureInterpreter.js';
 import { startCamera } from './input/camera.js';
 import { bindKeyboard } from './input/keyboard.js';
-import {
-  Toast, StartScreen, HandOverlay, CardOverlay, LayoutPicker, Countdown, CardPreview, CardHud, GameHud, GameResults,
-  PhoneGate, SpotHint, CoachHint,
-} from './ui/index.js';
+import { Toast, StartScreen, HandOverlay, Countdown, GameHud, GameResults, PhoneGate, SpotHint, CoachHint } from './ui/index.js';
 import { Sfx } from './audio/Sfx.js';
-import { CardMode } from './card/CardMode.js';
-import { CARD_TEMPLATES } from './card/templates.js';
 import { RushGame } from './game/RushGame.js';
 import { readChallenge } from './game/challenge.js';
 import { DecorScene } from './decor/DecorScene.js';
 import { DECOR_SPOTS } from './decor/decorLayout.js';
+import { AttractDemo } from './decor/AttractDemo.js';
 import { createActionHandler } from './app/createActionHandler.js';
-import { createCardHooks } from './app/createCardHooks.js';
 import { createDecorHooks } from './app/createDecorHooks.js';
 import { createDecorFlow } from './app/createDecorFlow.js';
+import { createDemoFlow } from './app/createDemoFlow.js';
 import { createAmbientFlow } from './app/ambientMode.js';
 import { DecorPlacement } from './app/DecorPlacement.js';
-import { createCardFlow } from './app/createCardFlow.js';
+import { createCardSetup } from './app/createCardSetup.js';
 import { createGameHooks } from './app/createGameHooks.js';
 import { createRaceSetup } from './app/createRaceSetup.js';
 import { createChallengeFlow } from './app/createChallengeFlow.js';
 import { shouldGatePhone } from './app/deviceGate.js';
-import { CardExport } from './app/CardExport.js';
 import { createStartup } from './app/createStartup.js';
 import { createHandInput } from './app/createHandInput.js';
 import { createEventLog } from './net/createEventLog.js';
@@ -92,28 +87,26 @@ const startScreen = new StartScreen({
 });
 
 /* ---------- Card Mode ---------- */
-const cardOverlay = new CardOverlay({ root: $('card-overlay'), frameCanvas: $('card-frame'), hint: $('card-hint') });
-const picker = new LayoutPicker($('layout-picker'), CARD_TEMPLATES, { cancelButton: $('layout-cancel') });
 const countdown = new Countdown({ number: $('countdown-number'), flash: $('flash') });
-const preview = new CardPreview({
-  root: $('card-preview'), image: $('card-preview-image'), nameInput: $('card-name'),
-  download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
+const { card, cardFlow, picker } = createCardSetup({
+  els: {
+    body: document.body, overlay: $('card-overlay'), frameCanvas: $('card-frame'), hint: $('card-hint'),
+    picker: $('layout-picker'), pickerCancel: $('layout-cancel'), preview: $('card-preview'), previewImage: $('card-preview-image'),
+    nameInput: $('card-name'), download: $('card-download'), retake: $('card-retake'), newCard: $('card-new'),
+    cardButton: $('card-btn'), hideMeButton: $('hideme-btn'),
+  },
+  dispatch: (action) => dispatch(action), // built below
+  hooks: { stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, countdown, backdrop, bgVideo: dom.bgVideo,
+    shakeTarget: dom.canvas, fonts: document.fonts },
 });
-const hud = new CardHud({
-  body: document.body, cardButton: $('card-btn'), hideMeButton: $('hideme-btn'), labels: { make: MESSAGES.makeCardButton, exit: MESSAGES.exitCardButton },
+
+/* ---------- Free play: the yard scene and, on the laptop-only screen, its attract loop ---------- */
+// Made before createChallengeFlow, which starts the demo at once on a gated phone; dispatch is built below.
+const placement = new DecorPlacement({ stage, catalog: ITEM_CATALOG, spots: DECOR_SPOTS });
+const decor = new DecorScene({
+  hooks: createDecorHooks({ items, catalog: ITEM_CATALOG, spots: DECOR_SPOTS, placement, bursts, toast, sfx, stage }),
 });
-const exporter = new CardExport({ preview, overlay: cardOverlay, toast, getTemplate: () => card.template });
-const card = new CardMode({
-  hasCamera: () => Boolean(dom.bgVideo.srcObject),
-  hooks: createCardHooks({
-    stage, items, catalog: ITEM_CATALOG, bursts, toast, sfx, overlay: cardOverlay, countdown, preview, hud,
-    backdrop, bgVideo: dom.bgVideo, shakeTarget: dom.canvas, requestCapture: () => cardFlow.requestCapture(), getCard: () => card,
-  }),
-});
-const cardFlow = createCardFlow({
-  card, stage, overlay: cardOverlay, picker, preview, exporter, countdown, toast, sfx,
-  bgVideo: dom.bgVideo, fonts: document.fonts,
-});
+const demoFlow = createDemoFlow({ demo: new AttractDemo(), dispatch: (action) => dispatch(action), decor, items });
 
 /* ---------- Gesture Rush ---------- */
 const gameHud = new GameHud({
@@ -124,10 +117,11 @@ const results = new GameResults($('game-results'), MESSAGES); // reads only its 
 results.setName(playerName.get());
 const challengeFlow = createChallengeFlow({
   challenge: readChallenge(location.search), pageUrl: location.href, startScreen, results, toast,
-  clipboard: navigator.clipboard, track: events.track, getName: playerName.get,
+  clipboard: navigator.clipboard, track: events.track, getName: playerName.get, demo: demoFlow, nav: navigator,
   phoneGate: new PhoneGate({
-    root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'), copyButton: $('phone-gate-copy'),
-    emailLink: $('phone-gate-email'), playAnywayButton: $('phone-gate-anyway'),
+    body: document.body, root: $('phone-gate'), line: $('phone-gate-line'), link: $('phone-gate-link'),
+    copyButton: $('phone-gate-copy'), shareButton: $('phone-gate-share'), emailLink: $('phone-gate-email'),
+    playAnywayButton: $('phone-gate-anyway'),
   }),
   gatePhone: shouldGatePhone({ hasFinePointer: matchMedia('(any-pointer: fine)').matches, isOverridden: false }),
 });
@@ -147,14 +141,11 @@ const { race, raceHud, interpreters } = createRaceSetup({
     getTracker: () => startup.getTracker(), track: events.track },
 });
 
-/* ---------- Free play: the yard scene ---------- */
-const placement = new DecorPlacement({ stage, catalog: ITEM_CATALOG, spots: DECOR_SPOTS });
-const decor = new DecorScene({
-  hooks: createDecorHooks({ items, catalog: ITEM_CATALOG, spots: DECOR_SPOTS, placement, bursts, toast, sfx, stage }),
-});
+/* ---------- Free play: hint and backdrop ---------- */
 const decorFlow = createDecorFlow({
-  decor, placement, hint: new SpotHint($('decor-hint')),
-  isFreePlay: () => card.phase === 'off' && !game.isActive && !race.isActive, hasCamera: () => Boolean(dom.bgVideo.srcObject),
+  decor, placement, hint: new SpotHint($('decor-hint')), hasCamera: () => Boolean(dom.bgVideo.srcObject),
+  // no next-spot hint over the self-building yard either
+  isFreePlay: () => card.phase === 'off' && !game.isActive && !race.isActive && !demoFlow.isRunning,
 });
 const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twinkleTime, chimneyTop }), card, game, race });
 
@@ -167,8 +158,6 @@ gameHud.onButton(() => dispatch({ type: game.isActive ? 'gameExit' : 'gameStart'
 results.onPlayAgain(() => dispatch({ type: 'gameStart' }));
 gameHud.onSkip(() => dispatch({ type: 'gameSkipPractice' }));
 results.onBack(() => dispatch({ type: 'gameExit' }));
-hud.onCardButton(() => dispatch({ type: card.phase === 'off' ? 'cardStart' : 'cardExit' }));
-hud.onHideMe(() => dispatch({ type: 'toggleHideMe' }));
 window.addEventListener('resize', () => cardFlow.resize());
 
 /* ---------- Start-up ---------- */
@@ -196,6 +185,6 @@ const coachFlow = createCoachFlow({
 const qualityFlow = createQualityFlow({ governor: new QualityGovernor(), stage, snow, handInput, track: events.track });
 createFrameLoop({
   clock: new Clock(), now: () => performance.now(), requestFrame: (fn) => requestAnimationFrame(fn),
-  qualityFlow, handInput, coachFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items, bursts, hearts, cursors,
+  qualityFlow, handInput, coachFlow, demoFlow, decor, card, game, gameHud, race, raceHud, ambientFlow, snow, items, bursts, hearts, cursors,
   cardFlow, decorFlow, stage,
 }).tick();
