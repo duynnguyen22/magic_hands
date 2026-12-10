@@ -166,6 +166,7 @@ export const EVENTS = Object.freeze({
   RUSH_FINISHED: 'rush_finished',       // { score, hits }
   RACE_FINISHED: 'race_finished',       // { scores }
   CHALLENGE_SENT: 'challenge_sent',     // { copied }
+  TOUR_FINISHED: 'tour_finished',       // { step, completed }: the newbie tour closed (step reached, Done clicked)
   COACH_SHOWN: 'coach_shown',           // { hint: 'showHand' | 'tryGesture' | 'tooDark' }, once per hint
   PRACTICE_DONE: 'practice_done',       // { skipped }
   QUALITY_LOWERED: 'quality_lowered',   // { level, fps }
