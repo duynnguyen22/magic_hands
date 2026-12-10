@@ -17,7 +17,7 @@ import { randFloat, easeOutBack } from '../utils/math.js';
  * @property {number} [flight]  Seconds spent flying.
  * @property {boolean} [landed]
  * @property {{age:number, from:{x:number,y:number,z:number}, to:{x:number,y:number,z:number},
- *   baseSize:number, peakSize:number, timing:{LUNGE_S:number,HOLD_S:number,RETURN_S:number}}} [lunge]
+ *   baseSize:number, restZ:number, peakSize:number, timing:{LUNGE_S:number,HOLD_S:number,RETURN_S:number}}} [lunge]
  *   A running lunge (card mode): out to `to` and big, hold, then back to the spot.
  *
  * @typedef {object} MotionWorld
@@ -99,12 +99,15 @@ const smoothstep = (k) => k * k * (3 - 2 * k); // eases the return without overs
 export function startLunge(state, { from, to, peakScale, timing }) {
   // A restart keeps the size the item had before the first lunge, so sizes never compound.
   const baseSize = state.lunge ? state.lunge.baseSize : state.size;
+  // Same for the pinned depth: a restart's `from.z` may be mid-lunge, and fly never resets z.
+  const restZ = state.lunge ? state.lunge.restZ : from.z;
   state.motion = 'lunge';
   state.lunge = {
     age: 0,
     from: { x: from.x, y: from.y, z: from.z },
     to: { x: to.x, y: to.y, z: to.z },
     baseSize,
+    restZ,
     peakSize: baseSize * peakScale,
     timing,
   };
@@ -128,7 +131,7 @@ function lungeStep(obj, state, dt, t, world) {
   const k = smoothstep(back);
   obj.position.x = lerp(L.to.x, spot.x, k);
   obj.position.y = lerp(L.to.y, spot.y, k);
-  obj.position.z = lerp(L.to.z, L.from.z, k);
+  obj.position.z = lerp(L.to.z, L.restZ, k);
   state.size = lerp(L.peakSize, L.baseSize, k);
   if (back >= 1) {
     state.motion = 'fly';

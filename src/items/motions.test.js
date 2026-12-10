@@ -120,4 +120,16 @@ describe('lunge motion', () => {
     expect(state.lunge.baseSize).toBe(1);
     expect(state.lunge.peakSize).toBe(4);
   });
+
+  it('restarting mid-lunge still returns to the pinned depth', () => {
+    const { obj, state } = pinned();
+    run(obj, state, 0.5);
+    startLunge(state, { from: obj.position, to: { x: 5, y: 0, z: 0 }, peakScale: 4, timing: TIMING });
+    run(obj, state, 3.05);
+    expect(obj.position.x).toBeCloseTo(3, 2);
+    expect(obj.position.y).toBeCloseTo(-2, 2);
+    expect(obj.position.z).toBeCloseTo(0.5, 2);
+    expect(state.size).toBeCloseTo(1, 2);
+    expect(state.motion).toBe('fly');
+  });
 });
