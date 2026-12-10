@@ -118,11 +118,13 @@ src/
     AttractDemo.js       Pure: the attract loop's timeline: a spawn per spot in layout order, hold, melt, again (DEMO in config).
   card/                Card Mode domain. Pure logic + Canvas 2D only (imports config, utils, itself).
     CardMode.js          Phase machine: off → building → celebrating → countdown → capturing → preview;
-                         a scare card goes building → scaring → capturing → preview (onLunge, then capture at the reaction).
+                         a scare card goes building → scaring → capturing → preview (onLunge, onCrack at the peak, then capture).
     CardSession.js       Which spots of a layout are filled; the next-spot hint.
     templates.js         The layouts (Classic, Cozy, Party, Surprise!): spots, palette, frame style. Data only.
     cardGeometry.js      Card rect, card space → screen px, cover-fit camera → screen, export crops.
     paintCardFrame.js    Frame, title and name/date ribbon (framePainters.js: one band per style).
+    crackPattern.js      Pure: the seeded Surprise! crack in card space; `photoCrack(template)` = its settled state for the photo.
+    paintCrack.js        Canvas 2D: a crack at a growth fraction, with its impact starburst; chips falling or settled as gaps.
     composeCard.js       Builds the 1080×1350 PNG canvas: camera/night + 3D scene + frame.
     cardText.js          Name sanitising/storage and the card date.
   game/                Gesture Rush domain. Pure logic only (imports config, utils, itself).
@@ -181,8 +183,10 @@ dispatch(spawn) → card.offerItem(item, from)  (CardMode: pure phase machine + 
       → cardFlow.afterRender(): composeCard (camera + WebGL canvas) → CardExport → CardPreview
 A scare card (`finale: 'scare'`) swaps celebrating + countdown for `scaring`: its last-only snowman flies in and lands, a still
 beat (`SCARE.STILL_S`) passes, counted from the landing on the first scare and from the retake on a retake, then
-`hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion) and capture at the player's reaction
-(`CARD.SCARE`). Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
+`hooks.onLunge({ spot })` (angry face, roar, shake, `lunge` motion), `hooks.onCrack({ spot })` at the lunge's peak
+(`lungeAt + LUNGE_S`, once per scare; the overlay cracks live, with a crack sound), and capture at the player's reaction
+(`CARD.SCARE`). `CardExport` re-letters the photo with the settled crack (`photoCrack`), so every name edit keeps it.
+Retake replays the scare; a last-only spot offered early tumbles off (`MESSAGES.cardLast`).
 
 Gesture Rush (game.isActive): spawn / hearts / blizzard go to game.offerAction(action) while playing,
 and are dropped during the countdown and results (melt is always dropped).
@@ -381,7 +385,7 @@ photo has to be read in the same task.
 
 20. **Every pure module has a `*.test.js` next to it.** Today: `heartDetector`, `WipeTracker`, `GestureInterpreter`,
     `gestureMap`, `keyboard`, `motions`, `CardMode`, `CardSession`, `templates`, `cardGeometry`,
-    `cardText`, `RaceGame`, `splitByPlayer`, `hudHelpers`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
+    `cardText`, `crackPattern`, `RaceGame`, `splitByPlayer`, `hudHelpers`, `RushGame`, `rushScoring`, `rushTargets`, `challengePreview`, `bestScore`, `decorLayout`, `DecorSession`,
     `DecorScene`, `itemScale`, `DecorPlacement` (with a fake stage), `seededRng`, `challenge`, `deviceGate`,
     `ambientMode`, `hillProfile`, `fairyLights`, `twinklePoints`, `smokePuff`, `shootingStarPath`, `scrubInsightsEvent`,
     `createEventLog`, `createErrorReport`, `readWithProgress`, `lightLevel`, `HandCoach`, `RushPractice`, `practiceFlag`, `QualityGovernor`,
