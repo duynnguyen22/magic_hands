@@ -1,7 +1,7 @@
 import { DrawingUtils, GestureRecognizer } from '@mediapipe/tasks-vision';
 
 const STYLE = {
-  bones: { color: '#ffd23f', lineWidth: 4 },
+  bones: { color: '#2a9d8f', lineWidth: 4 },
   joints: { color: '#e63946', lineWidth: 1, radius: 3 },
 };
 
