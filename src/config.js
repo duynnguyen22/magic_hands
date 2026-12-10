@@ -127,6 +127,17 @@ export const CARD = Object.freeze({
   STEP_S: 1,           // seconds per countdown number
   // Card-space rectangle (0..1) where the face should sit
   FACE_ZONE: Object.freeze({ x0: 0.28, x1: 0.72, y0: 0.12, y1: 0.68 }),
+  // Surprise! finale: the last snowman creeps in, then lunges at the camera (seconds unless noted)
+  SCARE: Object.freeze({
+    STILL_S: 0.6,      // the calm pause before the snowman moves
+    LUNGE_S: 0.5,      // how long the snowman takes to lunge to PEAK_POINT
+    REACT_S: 0.4,      // the player's reaction beat: the photo is taken this long into the peak
+    HOLD_S: 1.0,       // how long the snowman stays at its peak
+    RETURN_S: 0.5,     // the snowman slides back to its spot
+    PEAK_SCALE: 4,     // multiplies the placed size at the peak (x times bigger)
+    // Card-space point (0..1) the snowman's base lunges to; a starting value, tuned in the browser
+    PEAK_POINT: Object.freeze({ x: 0.84, y: 1.0 }),
+  }),
 });
 
 const MS_PER_S = 1000;

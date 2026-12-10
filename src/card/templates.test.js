@@ -4,8 +4,23 @@ import { ITEM_CATALOG } from '../items/catalog.js';
 import { CARD_TEMPLATES } from './templates.js';
 
 describe('CARD_TEMPLATES', () => {
-  it('has classic, cozy and party', () => {
-    expect(Object.keys(CARD_TEMPLATES).sort()).toEqual(['classic', 'cozy', 'party']);
+  it('has classic, cozy, party and surprise', () => {
+    expect(Object.keys(CARD_TEMPLATES).sort()).toEqual(['classic', 'cozy', 'party', 'surprise']);
+  });
+  it.each(Object.values(CARD_TEMPLATES))('$id: a last-only spot is the final spot, and only on a scare card', (t) => {
+    const lastOnly = t.spots.filter((s) => s.last);
+    if (t.finale === 'scare') {
+      expect(lastOnly).toHaveLength(1);
+      expect(t.spots.at(-1).last).toBe(true);
+    } else {
+      expect(lastOnly).toHaveLength(0);
+    }
+  });
+  it('surprise ends with the snowman', () => {
+    expect(CARD_TEMPLATES.surprise.spots.at(-1).item).toBe('snowman');
+  });
+  it('the scare photo is taken while the snowman is still at its peak', () => {
+    expect(CARD.SCARE.REACT_S).toBeLessThan(CARD.SCARE.HOLD_S);
   });
   it.each(Object.values(CARD_TEMPLATES))('$id: 5–6 spots, known items, unique ids', (t) => {
     expect(t.spots.length).toBeGreaterThanOrEqual(5);
