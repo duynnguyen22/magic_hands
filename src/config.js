@@ -134,9 +134,10 @@ export const CARD = Object.freeze({
     REACT_S: 0.4,      // the player's reaction beat: the photo is taken this long into the peak
     HOLD_S: 1.0,       // how long the snowman stays at its peak
     RETURN_S: 0.5,     // the snowman slides back to its spot
-    PEAK_SCALE: 4,     // multiplies the placed size at the peak (x times bigger)
-    // Card-space point (0..1) the snowman's base lunges to; a starting value, tuned in the browser
-    PEAK_POINT: Object.freeze({ x: 0.84, y: 1.0 }),
+    PEAK_SCALE: 2.6,   // multiplies the placed size at the peak (x times bigger)
+    // Card-space point the snowman's base lunges to: below the card's bottom edge and to the right,
+    // so its big face sits on the right side and its body stays clear of CARD.FACE_ZONE
+    PEAK_POINT: Object.freeze({ x: 0.88, y: 1.12 }),
   }),
 });
 
