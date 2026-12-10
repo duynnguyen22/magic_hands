@@ -3,6 +3,8 @@ import { paintCardFrame } from '../card/paintCardFrame.js';
 import { clamp, easeOutBack } from '../utils/math.js';
 import { SpotHint } from './SpotHint.js';
 
+const { CRACK } = CARD.SCARE;
+
 /** Overlay canvas resolution cap, same as the WebGL stage (sharper costs memory, not looks). */
 const MAX_PIXEL_RATIO = 2;
 /** Any Fredoka weight we paint with; loading it lets the first paint use the real font. */
@@ -34,6 +36,9 @@ export class CardOverlay {
   /** performance.now() when the title drop started, or null when the title is at rest. */
   #dropStartMs = null;
   #dropId = 0; // bumps on every new drop so an older animation loop stops
+  /** @type {import('../card/crackPattern.js').CrackState | null} null until crack() runs; chip gaps paint at any progress */
+  #crack = null;
+  #crackId = 0; // its own counter: the crack and the title drop must not stop each other
 
   /**
    * @param {{
@@ -112,6 +117,32 @@ export class CardOverlay {
     return clamp(elapsedS / CARD.TITLE_DROP_S, 0, 1);
   }
 
+  /** Starts the Surprise! crack now: it grows, its chips fall, then it rests. Survives show() and hide(). */
+  crack() {
+    const id = ++this.#crackId;
+    const settledS = Math.max(CRACK.GROW_S, CRACK.CHIP_FALL_S);
+    const startMs = this.#animation.now();
+    const step = () => {
+      if (id !== this.#crackId) return; // replaced or cleared meanwhile
+      const elapsedS = (this.#animation.now() - startMs) / 1000;
+      const isSettled = this.#animation.reducedMotion() || elapsedS >= settledS;
+      this.#crack = isSettled
+        ? { progress: 1, fallS: Infinity }
+        : { progress: clamp(elapsedS / CRACK.GROW_S, 0, 1), fallS: elapsedS };
+      this.#repaint();
+      if (!isSettled) this.#animation.requestFrame(step);
+    };
+    step();
+  }
+
+  /** Removes the crack on the next paint and stops a running crack animation. */
+  clearCrack() {
+    this.#crackId++;
+    if (!this.#crack) return;
+    this.#crack = null;
+    this.#repaint();
+  }
+
   /**
    * Glowing pulse + gesture emoji over the next empty spot, plus a key badge for keyboard players.
    * @param {{x:number,y:number} | null} screenPoint CSS px; null hides the hint
@@ -139,7 +170,7 @@ export class CardOverlay {
     ctx.clearRect(0, 0, width, height);
     const titleOffset = TITLE_DROP_FROM * (1 - easeOutBack(this.#dropProgress(), TITLE_DROP_OVERSHOOT));
     paintCardFrame(ctx, width, height, this.#template, {
-      name: this.#name, date: this.#date, showTitle: this.#showTitle, titleOffset,
+      name: this.#name, date: this.#date, showTitle: this.#showTitle, titleOffset, crack: this.#crack,
     });
   }
 }

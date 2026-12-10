@@ -52,6 +52,8 @@ export function createCardHooks(deps) {
     lastSession = card.session;
     showView(deps, phase, card.hideMe);
     if (['preview', 'building', 'off'].includes(phase)) scare.setAngry(false);
+    // A repeat announcement (Hide me) keeps the crack; a new card or a retake's scare starts clean.
+    if (isNew && ['building', 'scaring', 'off'].includes(phase)) overlay.clearCrack();
     if (phase === 'off') {
       overlay.hide();
       return;
@@ -71,6 +73,7 @@ export function createCardHooks(deps) {
   return {
     ...itemHooks(deps, placed),
     onLunge: scare.onLunge,
+    onCrack: scare.onCrack,
     onPhase,
     onCountdown(n) {
       countdown.show(n);
@@ -124,8 +127,8 @@ function celebrate({ stage, bursts, sfx, toast }, template) {
   toast.show(MESSAGES.cardDone);
 }
 
-/** The Surprise! finale: the last piece turns angry, lunges at the camera with a roar and a shake. */
-function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
+/** The Surprise! finale: the last piece turns angry, lunges at the camera with a roar and a shake, and the border cracks at the peak. */
+function scareHooks({ stage, sfx, shakeTarget, overlay, getCard }, placed) {
   const lastObject = () => {
     const spot = getCard().template.spots.find((s) => s.last);
     return spot && placed.get(spot.id);
@@ -144,6 +147,10 @@ function scareHooks({ stage, sfx, shakeTarget, getCard }, placed) {
       });
       sfx.play('roar');
       replay(shakeTarget, 'scare-shake', ['scare-shake']);
+    },
+    onCrack() {
+      overlay.crack();
+      sfx.play('crack');
     },
   };
 }

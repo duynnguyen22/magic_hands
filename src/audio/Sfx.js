@@ -11,6 +11,14 @@ const ROAR_GAIN = 0.14; // sawtooth growl volume
 const ROAR_NOISE_FROM_HZ = 140; // low bandpass start for growl noise
 const ROAR_NOISE_TO_HZ = 360; // bandpass peak for growl noise
 const ROAR_NOISE_PEAK = 0.28; // growl noise peak volume
+const CRACK_S = 0.25; // card crack total length (s)
+const CRACK_NOISE_S = 0.08; // the sharp noise burst at the start of the crack (s)
+const CRACK_NOISE_FROM_HZ = 6000; // crack burst bandpass start
+const CRACK_NOISE_TO_HZ = 2500; // crack burst bandpass end
+const CRACK_NOISE_PEAK = 0.35; // crack burst peak volume
+const CRACK_PING_HZ = 2400; // the falling ping's starting pitch (Hz)
+const CRACK_PING_SLIDE = 0.5; // pitch drop ratio over the ping
+const CRACK_PING_GAIN = 0.1; // ping volume
 
 /**
  * Named sounds, built from the synth primitives below. To add a sound, add a
@@ -34,6 +42,10 @@ const RECIPES = Object.freeze({
   roar: (synth) => {
     synth.arpeggio([ROAR_HZ], { wave: 'sawtooth', step: 0, gain: ROAR_GAIN, slide: ROAR_SLIDE, length: ROAR_S });
     synth.whoosh(ROAR_S, { from: ROAR_NOISE_FROM_HZ, to: ROAR_NOISE_TO_HZ, peak: ROAR_NOISE_PEAK });
+  },
+  crack: (synth) => {
+    synth.whoosh(CRACK_NOISE_S, { from: CRACK_NOISE_FROM_HZ, to: CRACK_NOISE_TO_HZ, peak: CRACK_NOISE_PEAK });
+    synth.arpeggio([CRACK_PING_HZ], { wave: 'sine', step: 0, gain: CRACK_PING_GAIN, slide: CRACK_PING_SLIDE, length: CRACK_S });
   },
 });
 
