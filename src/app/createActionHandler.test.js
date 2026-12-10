@@ -18,7 +18,7 @@ function fakeGame(phase = 'off', result = 'ignored') {
 }
 
 /** Just enough collaborators for mode routing; anything else would throw if touched. */
-function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), race = fakeGame(), challengeSeed, needsPractice } = {}) {
+function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), race = fakeGame(), challengeSeed, needsPractice, tour } = {}) {
   const card = { phase, acceptsGestures: true, exit: vi.fn() };
   let pickerOpen = isPickerOpen;
   const closePicker = vi.fn(() => {
@@ -35,7 +35,7 @@ function setup({ phase = 'building', isPickerOpen = false, game = fakeGame(), ra
   const items = { spawn: vi.fn(), meltAll: vi.fn(() => 1) };
   const sfx = { play: vi.fn() };
   const dispatch = createActionHandler({
-    card, game, race, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed, needsPractice,
+    card, game, race, decor, items, openPicker, closePicker, toast, hearts, bursts, stage, sfx, challengeSeed, needsPractice, tour,
   });
   return { card, game, race, decor, items, closePicker, openPicker, toast, hearts, dispatch };
 }
@@ -301,5 +301,33 @@ describe('createActionHandler: race routing', () => {
     const { race, dispatch } = setup({ phase: 'off', race: fakeGame('playing') });
     dispatch({ type: 'raceExit' });
     expect(race.exit).toHaveBeenCalledTimes(1);
+  });
+});
+describe('createActionHandler: the newbie tour', () => {
+  const fakeTour = (isOpen = false) => ({ isOpen, start: vi.fn() });
+  it('tourStart starts the tour in free play', () => {
+    const tour = fakeTour();
+    setup({ phase: 'off', tour }).dispatch({ type: 'tourStart' });
+    expect(tour.start).toHaveBeenCalledTimes(1);
+  });
+  it('tourStart does nothing on a card or in a game', () => {
+    const onCard = fakeTour();
+    setup({ phase: 'building', tour: onCard }).dispatch({ type: 'tourStart' });
+    const inGame = fakeTour();
+    setup({ phase: 'off', game: fakeGame('playing'), tour: inGame }).dispatch({ type: 'tourStart' });
+    expect(onCard.start).not.toHaveBeenCalled();
+    expect(inGame.start).not.toHaveBeenCalled();
+  });
+  it('while the tour is open, spawn and gameStart are dropped', () => {
+    const { decor, game, dispatch } = setup({ phase: 'off', tour: fakeTour(true) });
+    dispatch({ type: 'spawn', item: 'tree', at: AT });
+    dispatch({ type: 'gameStart' });
+    expect(decor.offerItem).not.toHaveBeenCalled();
+    expect(game.start).not.toHaveBeenCalled();
+  });
+  it('without a tour, free play works as before', () => {
+    const { decor, dispatch } = setup({ phase: 'off' });
+    dispatch({ type: 'spawn', item: 'tree', at: AT });
+    expect(decor.offerItem).toHaveBeenCalled();
   });
 });

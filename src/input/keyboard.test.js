@@ -30,6 +30,7 @@ describe('keyToAction', () => {
   });
 
   it('V starts a race', () => expect(keyToAction('v')).toEqual({ type: 'raceStart' }));
+  it('? starts the tour (Shift+/ on most keyboards)', () => expect(keyToAction('?', { shift: true, code: 'Slash' })).toEqual({ type: 'tourStart' }));
   it('Shift makes the right player: the digit comes from the key code, not "!"', () => {
     expect(keyToAction('!', { shift: true, code: 'Digit1' })).toMatchObject({ type: 'spawn', item: 'tree', player: 1 });
     expect(keyToAction('B', { shift: true, code: 'KeyB' })).toEqual({ type: 'blizzard', player: 1 });

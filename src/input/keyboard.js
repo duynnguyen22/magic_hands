@@ -38,6 +38,7 @@ function actionForName(k) {
   if (k === 'v') return { type: 'raceStart' };
   if (k === 'escape') return { type: 'leave' };
   if (k === 'h') return { type: 'toggleHideMe' };
+  if (k === '?') return { type: 'tourStart' };
   return null;
 }
 
