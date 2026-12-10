@@ -1,25 +1,30 @@
 import { CARD } from '../config.js';
 
-/** Dark core colour of each glass fracture line. */
-const CORE_COLOR = 'rgba(10, 12, 30, 0.85)';
-/** Specular light edge colour drawn slightly offset for a glassy highlight. */
-const HIGHLIGHT_COLOR = 'rgba(255, 255, 255, 0.55)';
-/** Main crack line width as a fraction of the card width. */
-const MAIN_WIDTH_RATIO = 0.004;
-/** Fork line width multiplier relative to a main crack line. */
-const FORK_WIDTH_SCALE = 0.6;
-/** Highlight stroke width multiplier relative to its dark core line. */
-const HIGHLIGHT_WIDTH_SCALE = 0.5;
-/** Pixel offset (x and y) of the light highlight edge from the dark core. */
-const HIGHLIGHT_OFFSET_PX = 1;
-/** Dark gap fill left on the border where each chip breaks away. */
-const GAP_COLOR = 'rgba(5, 6, 26, 0.9)';
-/** Light frame colour used to fill each falling border chip. */
-const CHIP_COLOR = '#f0f4ff';
-/** Downward acceleration of falling chips, in card heights per second squared. */
-const CHIP_GRAVITY = 0.55;
-/** Angular speed (rad/s) of a falling chip spinning around its centroid. */
-const CHIP_SPIN_RAD_S = 3.2;
+const CORE_COLOR = 'rgba(8, 10, 28, 0.95)';           // dark opaque core of each fracture line
+const EDGE_COLOR = 'rgba(255, 255, 255, 0.95)';        // bright glassy white edge behind the core
+const MAIN_WIDTH_RATIO = 0.008;                        // main crack core width as a fraction of card width
+const FORK_WIDTH_SCALE = 0.5;                          // fork width multiplier relative to a main crack
+const EDGE_WIDTH_SCALE = 1.9;                          // white edge width multiplier relative to the core
+const TIP_WIDTH_RATIO = 0.35;                          // tip width multiplier when tapering along a crack
+const IMPACT_SPIKES = 10;                              // radial spikes in the impact starburst
+const IMPACT_OUTER_RATIO = 0.036;                      // outer spike radius as a fraction of card width
+const IMPACT_ALT_SCALE = 0.72;                         // alternate spike length multiplier for jagged glass
+const IMPACT_INNER_RATIO = 0.011;                      // inner valley radius as a fraction of card width
+const IMPACT_FILL_COLOR = 'rgba(255, 255, 255, 0.95)'; // bright white fill of the impact starburst
+const IMPACT_STROKE_COLOR = 'rgba(8, 10, 28, 0.9)';    // thin dark outline of the impact starburst
+const IMPACT_OUTLINE_RATIO = 0.002;                    // starburst outline width as a fraction of card width
+const MIN_OUTLINE_PX = 1;                              // minimum pixel width for thin outlines
+const FLASH_RING_RADIUS_RATIO = 0.055;                 // impact flash ring radius as a fraction of card width
+const FLASH_RING_WIDTH_RATIO = 0.004;                  // impact flash ring stroke width as a fraction of card width
+const FLASH_RING_COLOR = 'rgba(255, 255, 255, 0.35)';  // faint white colour of the impact flash ring
+const GAP_COLOR = 'rgba(10, 36, 110, 1)';             // darker frame shade filling each broken chip gap
+const GAP_RIM_COLOR = 'rgba(255, 255, 255, 0.9)';     // light rim stroke outlining each chip gap
+const GAP_RIM_PX = 2;                                  // pixel width of the light rim around each chip gap
+const CHIP_COLOR = '#f0f4ff';                          // light frame colour filling each falling chip
+const CHIP_OUTLINE_COLOR = 'rgba(40, 50, 90, 0.85)';   // thin darker outline around each falling chip
+const CHIP_OUTLINE_PX = 1;                             // pixel width of the outline on each falling chip
+const CHIP_GRAVITY = 0.55;                             // downward acceleration of falling chips (card heights / s²)
+const CHIP_SPIN_RAD_S = 3.2;                           // angular speed (rad/s) of a falling chip around its centroid
 
 /** Converts a card-space polyline to canvas px and trims it to `progress` (0..1) of its total length. */
 function clipPolyline(points, w, h, progress) {
@@ -49,35 +54,68 @@ function clipPolyline(points, w, h, progress) {
   return out;
 }
 
-/** Traces a polyline path on `ctx`, optionally shifted by `offset` px in x and y. */
-function tracePolyline(ctx, pts, offset = 0) {
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x + offset, pts[0].y + offset);
-  for (let i = 1; i < pts.length; i += 1) {
-    ctx.lineTo(pts[i].x + offset, pts[i].y + offset);
+/** Strokes a polyline segment by segment, tapering width from base toward the tip. */
+function strokeTapered(ctx, pts, baseWidth) {
+  const count = pts.length - 1;
+  for (let i = 0; i < count; i += 1) {
+    const t = i / count;
+    ctx.lineWidth = baseWidth * (1 - (1 - TIP_WIDTH_RATIO) * t);
+    ctx.beginPath();
+    ctx.moveTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+    ctx.stroke();
   }
 }
 
-/** Paints main fracture lines and thinner forks with a dark core and offset glassy highlight. */
+/** Paints main fracture lines and thinner forks: bright glassy white edge behind a dark core. */
 function paintLines(ctx, w, h, lines, progress) {
   if (!lines.length || progress <= 0) return;
   const origin = lines[0]?.[0];
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const entries = [];
   for (const line of lines) {
-    const clipped = clipPolyline(line, w, h, progress);
-    if (clipped.length < 2) continue;
+    const pts = clipPolyline(line, w, h, progress);
+    if (pts.length < 2) continue;
     const isFork = Boolean(origin && (line[0].x !== origin.x || line[0].y !== origin.y));
     const width = MAIN_WIDTH_RATIO * w * (isFork ? FORK_WIDTH_SCALE : 1);
-    tracePolyline(ctx, clipped, 0);
-    ctx.strokeStyle = CORE_COLOR;
-    ctx.lineWidth = width;
-    ctx.stroke();
-    tracePolyline(ctx, clipped, HIGHLIGHT_OFFSET_PX);
-    ctx.strokeStyle = HIGHLIGHT_COLOR;
-    ctx.lineWidth = width * HIGHLIGHT_WIDTH_SCALE;
-    ctx.stroke();
+    entries.push({ pts, width });
   }
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = EDGE_COLOR;
+  for (const { pts, width } of entries) strokeTapered(ctx, pts, width * EDGE_WIDTH_SCALE);
+  ctx.strokeStyle = CORE_COLOR;
+  for (const { pts, width } of entries) strokeTapered(ctx, pts, width);
+}
+
+/** Paints a faint white flash ring and jagged radial starburst at the crack impact origin. */
+function paintImpact(ctx, w, h, origin) {
+  if (!origin) return;
+  const ox = origin.x * w;
+  const oy = origin.y * h;
+  ctx.beginPath();
+  ctx.arc(ox, oy, FLASH_RING_RADIUS_RATIO * w, 0, Math.PI * 2);
+  ctx.strokeStyle = FLASH_RING_COLOR;
+  ctx.lineWidth = Math.max(MIN_OUTLINE_PX, FLASH_RING_WIDTH_RATIO * w);
+  ctx.stroke();
+  const outer = IMPACT_OUTER_RATIO * w;
+  const inner = IMPACT_INNER_RATIO * w;
+  const vertices = IMPACT_SPIKES * 2;
+  ctx.beginPath();
+  for (let k = 0; k < vertices; k += 1) {
+    const angle = (k * Math.PI) / IMPACT_SPIKES;
+    const radius = k % 2 === 0 ? outer * (k % 4 === 0 ? 1 : IMPACT_ALT_SCALE) : inner;
+    const x = ox + Math.cos(angle) * radius;
+    const y = oy + Math.sin(angle) * radius;
+    if (k === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = IMPACT_FILL_COLOR;
+  ctx.fill();
+  ctx.strokeStyle = IMPACT_STROKE_COLOR;
+  ctx.lineWidth = Math.max(MIN_OUTLINE_PX, IMPACT_OUTLINE_RATIO * w);
+  ctx.stroke();
 }
 
 /** Traces a closed polygon path from canvas-space points. */
@@ -112,10 +150,13 @@ function paintFallingChip(ctx, pts, fallS, durationS, index, h) {
   tracePolygon(ctx, pts);
   ctx.fillStyle = CHIP_COLOR;
   ctx.fill();
+  ctx.strokeStyle = CHIP_OUTLINE_COLOR;
+  ctx.lineWidth = CHIP_OUTLINE_PX;
+  ctx.stroke();
   ctx.restore();
 }
 
-/** Paints the dark gap for every chip and, while still falling, the detached chip itself. */
+/** Paints the chipped gap for every chip and, while still falling, the detached chip itself. */
 function paintChips(ctx, w, h, chips, fallS) {
   const durationS = CARD.SCARE.CRACK.CHIP_FALL_S;
   const falling = fallS < durationS;
@@ -126,6 +167,9 @@ function paintChips(ctx, w, h, chips, fallS) {
     tracePolygon(ctx, pts);
     ctx.fillStyle = GAP_COLOR;
     ctx.fill();
+    ctx.strokeStyle = GAP_RIM_COLOR;
+    ctx.lineWidth = GAP_RIM_PX;
+    ctx.stroke();
     if (falling) paintFallingChip(ctx, pts, fallS, durationS, i, h);
   }
 }
@@ -141,6 +185,7 @@ function paintChips(ctx, w, h, chips, fallS) {
 export function paintCrack(ctx, w, h, pattern, state) {
   ctx.save();
   paintLines(ctx, w, h, pattern.lines, state.progress);
+  if (state.progress > 0) paintImpact(ctx, w, h, pattern.lines[0]?.[0]);
   paintChips(ctx, w, h, pattern.chips, state.fallS);
   ctx.restore();
 }
