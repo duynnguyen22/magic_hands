@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EVENTS } from '../config.js';
 import { createTourFlow } from './createTourFlow.js';
 /** Fakes: a tour that records starts, a memory flag, a button that keeps its click handler. */
-function setup({ toured = false, keyboardOnly = false } = {}) {
+function setup({ toured = false, keyboardOnly = false, canStart } = {}) {
   const tour = { isOpen: false, start: vi.fn(() => { tour.isOpen = true; }) };
   let set = toured;
   const flag = { isSet: vi.fn(() => set), set: vi.fn(() => { set = true; }) };
@@ -10,7 +10,7 @@ function setup({ toured = false, keyboardOnly = false } = {}) {
   const dispatch = vi.fn();
   const track = vi.fn();
   const steps = vi.fn(() => [{ element: '#legend', title: 't', text: 'x' }]);
-  const flow = createTourFlow({ tour, flag, button, dispatch, track, steps, isKeyboardOnly: () => keyboardOnly });
+  const flow = createTourFlow({ tour, flag, button, dispatch, track, steps, isKeyboardOnly: () => keyboardOnly, canStart });
   return { tour, flag, button, dispatch, track, steps, flow };
 }
 describe('createTourFlow', () => {
@@ -40,6 +40,17 @@ describe('createTourFlow', () => {
     button.click();
     expect(dispatch).toHaveBeenCalledWith({ type: 'tourStart' });
     expect(tour.start).not.toHaveBeenCalled(); // the action handler decides whether a tour may start
+  });
+  it('refuses to start while the page is not ready for it (start screen, phone gate, layout picker)', () => {
+    let ready = false;
+    const { flow, tour, flag } = setup({ canStart: () => ready });
+    flow.start();
+    flow.onFreePlay();
+    expect(tour.start).not.toHaveBeenCalled();
+    expect(flag.set).not.toHaveBeenCalled();
+    ready = true;
+    flow.start();
+    expect(tour.start).toHaveBeenCalledTimes(1);
   });
   it('keyboard play gets the keyboard steps', () => {
     const { flow, steps, tour } = setup({ keyboardOnly: true });

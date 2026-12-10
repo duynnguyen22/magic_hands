@@ -1,4 +1,6 @@
 /* ---------- Newbie tour: the driver.js popover in the HUD's look ---------- */
+/* The ❓ replays the tour in free play only: a mode hides it, like its other unusable buttons. */
+body.card-mode #tour-btn, body.game-mode #tour-btn, body.race-mode #tour-btn { display: none; }
 .mh-tour.driver-popover {
   background: rgba(10, 20, 40, 0.94);
   border: 2px solid #ffd23f;

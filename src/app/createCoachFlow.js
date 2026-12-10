@@ -16,7 +16,8 @@ const NO_TRACK = () => {};
  * @param {() => unknown} deps.getTracker  null until the hand model is loaded
  * @param {import('../net/createEventLog.js').TrackEvent} [deps.track]
  * @param {typeof LIGHT} [deps.light]
- * @param {() => boolean} [deps.isPaused]  true while the newbie tour is open: the coach's clock waits
+ * @param {() => boolean} [deps.isPaused]  true while the newbie tour is open: the coach isn't fed, so a first tour
+ *   delays its clock (a replay after a hand was seen may still hint the moment it closes)
  * @returns {{ update: (now: number, frame: { hands: number, fired: boolean } | null) => void }}
  */
 export function createCoachFlow({ coach, hint, lightMeter, getTracker, track = NO_TRACK, light = LIGHT, isPaused = () => false }) {

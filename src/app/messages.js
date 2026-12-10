@@ -43,7 +43,7 @@ export const MESSAGES = Object.freeze({
     }),
     race: Object.freeze({
       title: '👥 Play together',
-      camera: 'Two players, one camera: each takes a half of the picture and races for the same pose. Press ? any time to see this tour again.',
+      camera: 'Two players, one camera: each takes a half of the picture and races for the same pose. Click ❓ (or press ?) any time to see this tour again.',
       keyboard: 'Press V for a two-player race: the right player holds Shift with a key. Press ? any time to see this tour again.',
     }),
   }),

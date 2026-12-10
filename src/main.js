@@ -154,6 +154,7 @@ const ambientFlow = createAmbientFlow({ ambient: new AmbientSky(backdrop, { twin
 const tourFlow = createTourFlow({
   tour: new Tour({ labels: MESSAGES.tour, onClose: (result) => tourFlow.onClose(result) }), button: $('tour-btn'),
   dispatch: (action) => dispatch(action), isKeyboardOnly: () => startup.isKeyboardOnly(), track: events.track,
+  canStart: () => (Boolean(startup.getTracker()) || startup.isKeyboardOnly()) && !picker.isOpen && !demoFlow.isRunning,
 });
 const dispatch = createActionHandler({
   stage, items, bursts, hearts, snow, toast, sfx, decor,

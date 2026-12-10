@@ -21,7 +21,7 @@ describe('tourSteps', () => {
   it('keyboard steps name the keys', () => {
     const [legend, card] = tourSteps({ keyboardOnly: true });
     expect(legend.text).toContain('1');
-    expect(card.text).toContain('C');
+    expect(card.text).toContain('Press C');
     expect(tourSteps({ keyboardOnly: false })[0].text).not.toContain('press');
   });
 });

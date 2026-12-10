@@ -54,6 +54,7 @@
 **Interfaces:**
 - Produces: `tourSteps({ keyboardOnly }: { keyboardOnly: boolean }): TourStep[]` (pure, reads `MESSAGES.tour`); `tourFlag: BrowserFlag` (`createBrowserFlag('magicHands.toured', { whenBlocked: true })`, exported as `hasToured(storage?)` / `markToured(storage?)` like practiceFlag); `EVENTS.TOUR_FINISHED = 'tour_finished'` `// { step, completed }`.
 - Step order: `#legend`, `#cam-wrap` (camera mode only), `#card-btn`, `#game-btn`, `#race-btn`. Keyboard mode: 4 steps, the legend text names the keys.
+  Ruling: the spec's "yard next-spot area" step became the camera panel, camera play only: the yard hint is a moving element that is hidden until the camera (or a key) is in play, so a spotlight on it would point at nothing; the camera panel is the part a first-time player must understand.
 
 - [ ] **Step 1: Failing tests** `tourSteps.test.js`: `'camera play has 5 steps, keyboard play 4 (no camera step)'`; `'every step points at an id that exists in index.html'` (readFileSync `index.html`, each `element` is `#<id>` and `id="<id>"` is in the file); `'keyboard steps name the keys'` (legend text contains `'1'` and card step text contains `'C'`). `tourFlag.test.js`: mirror `practiceFlag.test.js` (not toured → toured; blocked storage counts as toured).
 - [ ] **Step 2: Run** `npx vitest run src/app/tourSteps.test.js src/app/tourFlag.test.js` → FAIL (module not found).

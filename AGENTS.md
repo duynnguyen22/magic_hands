@@ -285,7 +285,8 @@ Try anyway: demo.stop() (items.meltAll + decor.reset) → gate hidden → the no
 
 Newbie tour: createStartup calls `onFreePlay` after plain Start or keyboard-only (not after a mode shortcut); createTourFlow
 starts the tour unless tourFlag is set. While it is open createActionHandler drops every Action (nothing builds under the
-overlay) and createCoachFlow is paused (`isPaused`), so no coach hint fires the moment it closes. Closing it any way (Done,
+overlay) and createCoachFlow is paused (`isPaused`), so the first tour delays the coach's clock. `Tour` leaves out steps
+whose part isn't laid out (the cheat sheet in narrow windows) and keeps the spotlit buttons unclickable. Closing it any way (Done,
 Esc, ✕, a click outside) sets the flag and sends `tour_finished`. `?` / ❓ → `tourStart`, refused while a card, Rush or a
 race is on.
 
@@ -416,7 +417,7 @@ photo has to be read in the same task.
     `satori` and `@resvg/resvg-js` (server only, `api/og`, both MPL-2.0) render text to a PNG on the server, which a
     20-line helper can't do; SVG previews don't show in Zalo or Facebook. `@vercel/og` was dropped: its 0.x pulls in
     sharp with open CVEs and its 1.x can't load in plain Node.
-    `driver.js` (MIT, ~5 KB gzipped, no dependencies) draws the newbie tour's spotlight and popover and handles placement,
+    `driver.js` (MIT, ~15 KB gzipped + 2 KB CSS, no dependencies) draws the newbie tour's spotlight and popover and handles placement,
     resizes and the keyboard; only `ui/Tour.js` imports it. Shepherd.js and Intro.js are AGPL.
 
 ## Testing rules
