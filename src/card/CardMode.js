@@ -3,11 +3,12 @@ import { CardSession } from './CardSession.js';
 import { CARD_TEMPLATES } from './templates.js';
 
 /**
- * @typedef {'off' | 'building' | 'celebrating' | 'countdown' | 'capturing' | 'preview'} Phase
+ * @typedef {'off' | 'building' | 'celebrating' | 'scaring' | 'countdown' | 'capturing' | 'preview'} Phase
  * @typedef {{
  *   onPhase?: (phase: Phase) => void,
  *   onPlace?: (e: { spot: import('./templates.js').Spot, item: string, from: unknown }) => void,
- *   onReject?: (e: { item: string, from: unknown }) => void,
+ *   onReject?: (e: { item: string, from: unknown, reason: 'wrong' | 'last' }) => void,
+ *   onLunge?: (e: { spot: import('./templates.js').Spot }) => void,
  *   onCountdown?: (n: number) => void,
  *   onCapture?: () => void,
  *   onReset?: () => void,
@@ -17,7 +18,7 @@ import { CARD_TEMPLATES } from './templates.js';
 /** Phases in which hand input still drives the card. */
 const INTERACTIVE = new Set(['off', 'building']);
 
-/** Card Mode phase machine: build, celebrate, count down, capture, preview. No DOM, no three.js. */
+/** Card Mode phase machine: build, celebrate (or scare), count down, capture, preview. No DOM, no three.js. */
 export class CardMode {
   #hooks;
   #templates;
@@ -28,6 +29,7 @@ export class CardMode {
   #session = null;
   #elapsedS = 0; // time spent in the current phase or countdown step
   #count = 0; // countdown number currently shown
+  #hasLunged = false; // the scare's lunge fired this round
   #hideMeFlag = false;
   #clockS = 0; // time since construction, advanced only by update(dt)
   /** @type {Map<string, number>} item kind → #clockS when it was last placed on this card */
@@ -79,20 +81,22 @@ export class CardMode {
         this.#placedAtS.set(item, this.#clockS); // each repeat extends the grace, however long the pose is held
         return 'ignored';
       }
-      this.#hooks.onReject?.({ item, from });
+      const reason = this.#session.isWaiting(item) ? 'last' : 'wrong';
+      this.#hooks.onReject?.({ item, from, reason });
       return 'rejected';
     }
     this.#placedAtS.set(item, this.#clockS);
     this.#hooks.onPlace?.({ spot, item, from });
-    if (this.#session.isComplete) this.#enter('celebrating');
+    if (this.#session.isComplete) this.#enterFinale();
     return 'placed';
   }
 
-  /** Advances celebration and countdown timers. @param {number} dt seconds */
+  /** Advances celebration, scare and countdown timers. @param {number} dt seconds */
   update(dt) {
     this.#clockS += dt;
     this.#elapsedS += dt;
-    if (this.#phase === 'celebrating' && this.#elapsedS >= this.#timing.CELEBRATE_S) {
+    if (this.#phase === 'scaring') this.#updateScare();
+    else if (this.#phase === 'celebrating' && this.#elapsedS >= this.#timing.CELEBRATE_S) {
       this.#enter('countdown');
       this.#showCount(this.#timing.COUNTDOWN_FROM);
     } else if (this.#phase === 'countdown' && this.#elapsedS >= this.#timing.STEP_S) {
@@ -109,9 +113,13 @@ export class CardMode {
     if (this.#phase === 'capturing') this.#enter('preview');
   }
 
-  /** Counts down again for the same finished card. */
+  /** Counts down (or scares) again for the same finished card. */
   retake() {
     if (this.#phase !== 'preview') return;
+    if (this.#template.finale === 'scare') {
+      this.#enterFinale();
+      return;
+    }
     this.#enter('countdown');
     this.#showCount(this.#timing.COUNTDOWN_FROM);
   }
@@ -143,6 +151,27 @@ export class CardMode {
   #wasJustPlaced(item) {
     const placedAtS = this.#placedAtS.get(item);
     return placedAtS !== undefined && this.#clockS - placedAtS < this.#timing.REPLACE_GRACE_S;
+  }
+
+  /** A finished card celebrates, or, on a scare card, goes still before the lunge. */
+  #enterFinale() {
+    if (this.#template.finale === 'scare') {
+      this.#hasLunged = false;
+      this.#enter('scaring');
+    } else this.#enter('celebrating');
+  }
+
+  /** Lunge once after the still beat; snap the photo at the reaction. */
+  #updateScare() {
+    const { STILL_S, LUNGE_S, REACT_S } = this.#timing.SCARE;
+    if (!this.#hasLunged && this.#elapsedS >= STILL_S) {
+      this.#hasLunged = true;
+      this.#hooks.onLunge?.({ spot: this.#template.spots.find((s) => s.last === true) });
+    }
+    if (this.#elapsedS >= STILL_S + LUNGE_S + REACT_S) {
+      this.#enter('capturing');
+      this.#hooks.onCapture?.();
+    }
   }
 
   #enter(phase) {
