@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import satori from 'satori';
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../app/messages.js';
-import { ogCard, previewMeta, previewPage } from './challengePreview.js';
+import { homeShareTags, ogCard, previewMeta, previewPage } from './challengePreview.js';
 
 const ORIGIN = 'https://magic.example';
 const FRIEND = { score: 840, seed: 123, name: 'Jolly Elf 42' };
@@ -37,6 +37,33 @@ describe('previewMeta', () => {
   it('names a nameless friend in the title', () => {
     const meta = previewMeta({ ...FRIEND, name: null }, ORIGIN, MESSAGES);
     expect(meta.title).toBe(`${MESSAGES.previewCard.friend} scored 840 in Gesture Rush. Beat it!`);
+  });
+});
+
+describe('homeShareTags', () => {
+  /** The value of one head tag, found by its property, name or rel. */
+  const valueOf = (tags, key) => {
+    const tag = tags.find(({ attrs }) => [attrs.property, attrs.name, attrs.rel].includes(key));
+    return tag?.attrs.content ?? tag?.attrs.href;
+  };
+
+  it('gives the home page an absolute card image, url and canonical link', () => {
+    const tags = homeShareTags(ORIGIN, MESSAGES);
+    expect(valueOf(tags, 'og:image')).toBe('https://magic.example/api/og');
+    expect(valueOf(tags, 'twitter:image')).toBe('https://magic.example/api/og');
+    expect(valueOf(tags, 'og:url')).toBe('https://magic.example/');
+    expect(valueOf(tags, 'canonical')).toBe('https://magic.example/');
+  });
+
+  it('states the image size and alt text', () => {
+    const tags = homeShareTags(ORIGIN, MESSAGES);
+    expect(valueOf(tags, 'og:image:width')).toBe('1200');
+    expect(valueOf(tags, 'og:image:height')).toBe('630');
+    expect(valueOf(tags, 'og:image:alt')).toBe(MESSAGES.previewImageAlt);
+  });
+
+  it('gives no tags without an origin (local and CI builds)', () => {
+    expect(homeShareTags(undefined, MESSAGES)).toEqual([]);
   });
 });
 

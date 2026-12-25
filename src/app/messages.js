@@ -105,6 +105,8 @@ export const MESSAGES = Object.freeze({
   previewTitle: (name, score) => `${name ?? NAMELESS_FRIEND} scored ${score} in Gesture Rush. Beat it!`,
   /** Twin of the `<meta name="description">` in index.html: keep them in sync. */
   previewDescription: 'A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop.',
+  /** The home page's share image (the generic `/api/og` card), for screen readers in chat apps. */
+  previewImageAlt: 'Magic Hands: play Gesture Rush with your hands on a laptop',
   previewCard: Object.freeze({
     beat: 'Beat my score in Gesture Rush',
     footer: 'Magic Hands · play with your hands on a laptop',

@@ -152,7 +152,9 @@ src/
     dailyChallenge.js    Pure: the UTC day ('YYYY-MM-DD'), its Daily Rush seed, and which day (today / yesterday) a seed is.
     maxScore.js          Pure: the highest score a 60 s round can reach (isPlausibleScore); mirrors submit_score's check.
     challenge.js         Challenge links: `?c=<score>-<seed36>&n=<name>` in; out as `/c?c=…` (tamper-safe), who won.
-    challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree.
+    challengePreview.js  The `/c` preview: meta (title, urls), og HTML page (escaped), Satori card tree; homeShareTags:
+                         the home page's absolute share tags (card image, og:url, canonical), which vite.config.js
+                         adds at build time on Vercel (VERCEL_PROJECT_PRODUCTION_URL; none locally or in CI).
   share/               downloadBlob.js saves the finished PNG through a temporary download link; nativeShare.js opens
                        the system share sheet with an injected navigator (AbortError = cancelled, not an error).
   net/createEventLog.js Product-test funnel events → Supabase `events` table (insert-only); no-op without env vars.
@@ -271,7 +273,8 @@ Link previews: a challenge link goes out as `https://<host>/c?c=…&n=…`. Chat
 `/?c=…` with a script (`location.replace`, not a meta refresh, which crawlers would follow; no referrer, so the
 name never reaches the game page); its `og:image` is `api/og`, which draws the card with satori + resvg. Both
 functions read the link with `readChallenge`, so a broken link gets the default page and card, and its og:url is
-`/c` itself (the static `/` has no card image). The phone gate sends a challenge on as its `/c` link too.
+`/c` itself (`/` gets its card image only in a Vercel build). The plain home link shares with the generic `api/og` card:
+vite.config.js adds og:image, og:url and the canonical link from `VERCEL_PROJECT_PRODUCTION_URL` (game/challengePreview.homeShareTags). The phone gate sends a challenge on as its `/c` link too.
 
 Laptop-only screen (phones/tablets, deviceGate): createChallengeFlow shows PhoneGate and starts `demoFlow`.
       → each frame demoFlow.update(dt) → AttractDemo.update(dt) → spawn / melt Actions → dispatch(action)

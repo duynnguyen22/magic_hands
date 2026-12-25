@@ -38,7 +38,7 @@ export function previewMeta(challenge, origin, copy) {
       title: PREVIEW.DEFAULT_TITLE,
       description: copy.previewDescription,
       imageUrl: `${origin}${IMAGE_PATH}`,
-      url: `${origin}${CHALLENGE.LINK_PATH}`, // the static `/` page has no card image
+      url: `${origin}${CHALLENGE.LINK_PATH}`, // `/` has a card image only in Vercel builds (homeShareTags)
       gameUrl: '/',
     };
   }
@@ -50,6 +50,29 @@ export function previewMeta(challenge, origin, copy) {
     url: `${origin}${CHALLENGE.LINK_PATH}?${query}`,
     gameUrl: `/?${query}`,
   };
+}
+
+/**
+ * The share tags the static home page can't write itself, because they need an absolute URL: the card image
+ * (the generic `/api/og` card), og:url and the canonical link. Shaped as Vite head tags; none without an origin.
+ * @param {string | undefined} origin  e.g. `https://magic.example`; unknown in local and CI builds
+ * @param {{ previewImageAlt: string }} copy
+ * @returns {{ tag: string, attrs: Record<string, string> }[]}
+ */
+export function homeShareTags(origin, copy) {
+  if (!origin) return [];
+  const page = `${origin}/`;
+  const image = `${origin}${IMAGE_PATH}`;
+  const meta = (key, value, attr = 'property') => ({ tag: 'meta', attrs: { [attr]: key, content: String(value) } });
+  return [
+    { tag: 'link', attrs: { rel: 'canonical', href: page } },
+    meta('og:url', page),
+    meta('og:image', image),
+    meta('og:image:width', PREVIEW.IMAGE_WIDTH),
+    meta('og:image:height', PREVIEW.IMAGE_HEIGHT),
+    meta('og:image:alt', copy.previewImageAlt),
+    meta('twitter:image', image, 'name'),
+  ];
 }
 
 /** Escapes text for HTML text and attribute values. */
