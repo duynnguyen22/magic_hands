@@ -5,12 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magic Hands Christmas</title>
   <!-- Default link preview. The description has a twin in app/messages.js (previewDescription): keep them in sync.
-       No og:image here: it must be an absolute URL, and only api/c knows the host. -->
+       og:image, og:url and the canonical link need an absolute URL: a Vercel build adds them (vite.config.js shareTags). -->
   <meta name="description" content="A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop." />
   <meta property="og:title" content="Magic Hands 🎄" />
   <meta property="og:description" content="A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop." />
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Magic Hands" />
+  <meta property="og:locale" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Magic Hands 🎄" />
+  <meta name="twitter:description" content="A Christmas game you play with your hands, through your webcam. Open it on a laptop or desktop." />
+  <meta name="theme-color" content="#0b1530" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
